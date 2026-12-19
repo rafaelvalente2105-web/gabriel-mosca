@@ -578,7 +578,7 @@ const VIDAS_MAX = 2;
 const CHANCE_VIDA = .03;        // 3% dos móveis trazem uma vidinha voando (só se faltar vida): ~1 a cada 33
 const METROS_POR_COMODO = 200;  // a cada 200 m a mosca entra no próximo cômodo
 const VEL_INICIAL = 200, VEL_MAXIMA = 310; // pixels por segundo (já foi 400 e 340: ficava rápido demais no fim)
-const VEL_GANHO = .11;          // +0,11 px/s a cada metro: chega na velocidade máxima aos 1000 m
+const VEL_GANHO = .22;          // +0,22 px/s a cada metro: chega na velocidade máxima aos 500 m
 
 // ----- zoeira da tela de morte (sorteada, sem repetir a anterior) -----
 const ZOEIRA = {
@@ -786,7 +786,7 @@ function atualiza(dt) {
     efeitos.forEach(f => f.t += dt); efeitos = efeitos.filter(f => f.t < f.dur);
     return;
   }
-  // quanto mais longe, mais rápido: +0,11 px/s a cada metro, até a velocidade máxima (1000 m)
+  // quanto mais longe, mais rápido: +0,22 px/s a cada metro, até a velocidade máxima (500 m)
   vel = Math.min(VEL_MAXIMA, VEL_INICIAL + metros() * VEL_GANHO);
   mosca.vy = Math.min(mosca.vy + 1500 * dt, 620);
   mosca.y += mosca.vy * dt;
