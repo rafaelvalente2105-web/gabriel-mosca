@@ -351,7 +351,7 @@ let comodo = 0, comodoAntes = 0, mistura = 1, aviso = null, ultimoCima, ultimoBa
 const PX_POR_METRO = 50;
 const PONTOS_PRATO = 10;        // cada prato soma 10 pontos (1 metro = 1 ponto)
 const PONTOS_RABISCO = 67;      // o desenho especial vale 67 pontos
-const CHANCE_RABISCO = .07;     // 7% das comidas viram o desenho especial (mais ou menos 1 a cada 14)
+const CHANCE_RABISCO = .042;    // 4,2% dos móveis trazem o desenho especial (1 a cada ~24 móveis; antes era o dobro)
 const MOVEL_VERDE_A_CADA = 30;  // a cada 30 móveis, um vem com o contorno verde do desenho
 const METROS_POR_COMODO = 200;  // a cada 200 m a mosca entra no próximo cômodo
 const VEL_INICIAL = 170, VEL_MAXIMA = 380; // pixels por segundo
@@ -455,10 +455,15 @@ function novoMovel() {
   nCriados++;
   const verde = nCriados % MOVEL_VERDE_A_CADA === 0;
   moveis.push({ cx, meio, vao, w, cima, baixo, passou: false, verde, cor: CORES[Math.random() * 4 | 0], semente: Math.random() * 1000 });
-  if (Math.random() < .75) pratos.push({ x: cx, y: meio, tipo: sorteiaItem(), pega: false, fase: Math.random() * 6 });
+  if (Math.random() < CHANCE_RABISCO) {
+    // desenho especial: fica grudado na borda do móvel de cima ou de baixo, dentro do buraco.
+    // Para pegar, a mosca tem que passar raspando no móvel (é arriscado de propósito).
+    const y = Math.random() < .5 ? hCima + 6 : CHAO - hBaixo - 6;
+    pratos.push({ x: cx, y, tipo: 'rabisco', pega: false, fase: Math.random() * 6 });
+  } else if (Math.random() < .75) pratos.push({ x: cx, y: meio, tipo: pick(), pega: false, fase: Math.random() * 6 });
   if (Math.random() < .45) {
     const y = Math.max(110, Math.min(CHAO - 60, meio + (Math.random() - .5) * 240));
-    pratos.push({ x: cx + w / 2 + 95, y, tipo: sorteiaItem(), pega: false, fase: Math.random() * 6 });
+    pratos.push({ x: cx + w / 2 + 95, y, tipo: pick(), pega: false, fase: Math.random() * 6 });
   }
   return w;
 }
@@ -471,8 +476,6 @@ function caixas(p) {
           ...DE_BAIXO[p.baixo.tipo].caixas(p.cx - bw / 2, base, bw, CHAO - base)];
 }
 const pick = () => COMIDAS[Math.random() * COMIDAS.length | 0];
-// de vez em quando, no lugar de uma comida, vem o desenho especial
-const sorteiaItem = () => Math.random() < CHANCE_RABISCO ? 'rabisco' : pick();
 
 // ---------- som (bipes simples) ----------
 let audio;
