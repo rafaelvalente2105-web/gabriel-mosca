@@ -6,7 +6,7 @@
 
 -- 1) A tabela: uma linha por apelido, guardando o MELHOR resultado dele.
 create table if not exists public.ranking (
-  nick          text        not null check (char_length(nick) between 2 and 16),
+  nick          text        not null check (char_length(nick) between 2 and 30),
   pontos        integer     not null default 0 check (pontos between 0 and 100000),
   metros        integer     not null default 0 check (metros >= 0),
   pratos        integer     not null default 0 check (pratos >= 0),
@@ -15,6 +15,10 @@ create table if not exists public.ranking (
 -- "dono" = código secreto do aparelho que criou o apelido (fica guardado no navegador da pessoa).
 -- Só esse aparelho consegue somar pontos naquele apelido.
 alter table public.ranking add column if not exists dono uuid;
+-- o jogador escolhe até 16 letras (a função confere); o banco aceita até 30 para o dono do jogo
+-- poder renomear alguém com um nome maior
+alter table public.ranking drop constraint if exists ranking_nick_check;
+alter table public.ranking add constraint ranking_nick_check check (char_length(nick) between 2 and 30);
 -- "Gabriel" e "gabriel" contam como o mesmo apelido
 create unique index if not exists ranking_nick_unico on public.ranking (lower(nick));
 create index if not exists ranking_pontos on public.ranking (pontos desc);

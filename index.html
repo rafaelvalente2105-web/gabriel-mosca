@@ -83,6 +83,10 @@ label.nick{font-size:14px;font-weight:700;margin-top:6px}
 .rank{width:min(100% - 24px,480px);background:var(--card);border-radius:22px;padding:16px 18px 18px;margin-bottom:28px;box-shadow:0 0 0 4px #0c0818}
 .rank h2{margin:0 0 4px;font:400 28px/1.1 var(--logo)}
 .rank p{margin:0 0 8px;font-size:14px;opacity:.85}
+/* homenagem: embaixo do logo e no rodapé da página */
+.homenagem{font-weight:700;font-style:italic;font-size:15px!important;opacity:.95;letter-spacing:.01em}
+.homenagem b,.rodape b{color:var(--acc)}
+.rodape{margin:-8px 0 28px;padding:0 16px;text-align:center;font-size:13px;font-style:italic;opacity:.75}
 /* tela pequena (celular): a tela de morte fica mais compacta para caber tudo sem rolar */
 main{container-type:size}
 @container (max-height:620px){
@@ -95,7 +99,7 @@ main{container-type:size}
   #bAgain{min-height:44px;padding:8px 28px}
   #ovStart{gap:6px;padding:14px 16px}
   .logo{margin:0}.logo .l1{font-size:36px}.logo .l2{font-size:54px}
-  #ovStart .sub{font-size:14px}#ovStart .keys{font-size:12px!important;line-height:1.4}
+  #ovStart .homenagem{font-size:14px!important}#ovStart .keys{font-size:12px!important;line-height:1.4}
   #nick{min-height:42px}
 }
 @media (prefers-reduced-motion:reduce){.ov{transition:none}.logo,.mosquinha .asa{animation:none}}
@@ -126,7 +130,7 @@ main{container-type:size}
         </svg>
       </span>
     </h1>
-    <p class="sub">Voe pela casa, desvie dos móveis e coma tudo que der.</p>
+    <p class="homenagem">Homenagem ao Gabriel <b>“Mosca”</b> Iablonski</p>
     <div class="nickBox" id="nickBox">
       <label class="nick" for="nick">Seu apelido no ranking</label>
       <input id="nick" maxlength="16" autocomplete="nickname" spellcheck="false" placeholder="ex.: Gabriel">
@@ -151,6 +155,7 @@ main{container-type:size}
   <p id="rStatus">Carregando…</p>
   <ol class="lista" id="rLista"></ol>
 </section>
+<footer class="rodape">Homenagem ao Gabriel <b>“Mosca”</b> Iablonski 🪰</footer>
 
 <script>
 {
