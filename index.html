@@ -194,8 +194,8 @@ for (const ev of ['pointerdown', 'keydown']) addEventListener(ev, e => { if (!e.
 // no código, à vista: ela só deixa fazer o que as regras do banco (ranking.sql) permitem,
 // que é ler o ranking e registrar pontos pela função registra_pontos.
 const RANKING = {
-  url: '',     // ex.: 'https://abcdefgh.supabase.co'
-  chave: '',   // ex.: 'sb_publishable_...'
+  url: 'https://mduaihzgmxvwvazxkkga.supabase.co',
+  chave: 'sb_publishable_k-e2ftr6NvwMXDgQ6LwmmQ_dtFE53sE',   // chave pública (publishable): pode ficar à vista
 };
 const rankingLigado = () => !!(RANKING.url && RANKING.chave);
 const NICK_OK = /^[A-Za-z0-9À-ÿ _.-]{2,16}$/;
