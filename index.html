@@ -502,7 +502,7 @@ let nRabiscos = 0, nCriados = 0;  // desenhos especiais pegos e móveis criados 
 // poderes e inimigo: tempo de ímã que falta, se tem bolha, tempo de "piscando" depois de estourar,
 // o spray de inseticida (ou null) e as nuvens de veneno que ele atirou
 let imaT = 0, bolha = false, invul = 0, spray = null, nuvens = [], proxSpray = 0;
-let vidas = 3;  // vidas contra o spray
+let vidas = 2;  // vidas contra o spray
 // cômodo atual, o anterior (para a transição), quanto do fundo novo já apareceu, últimos móveis sorteados
 let comodo = 0, comodoAntes = 0, mistura = 1, ultimoCima, ultimoBaixo;
 // ===== REGRAS DE PONTUAÇÃO E DIFICULDADE =====
@@ -525,8 +525,8 @@ const SPRAY_DESDE = 120;        // aparece a partir de 120 m
 const SPRAY_INTERVALO = [11, 17]; // segundos entre um spray e outro (diminui com a distância)
 const SPRAY_TIROS = 3;          // cada spray atira 3 nuvens de veneno
 // ----- vidas (só contra o spray; bater em móvel ou no chão continua matando na hora) -----
-const VIDAS_MAX = 3;
-const CHANCE_VIDA = .07;        // 7% dos móveis trazem uma vidinha voando (só se faltar vida)
+const VIDAS_MAX = 2;
+const CHANCE_VIDA = .03;        // 3% dos móveis trazem uma vidinha voando (só se faltar vida): ~1 a cada 33
 const METROS_POR_COMODO = 200;  // a cada 200 m a mosca entra no próximo cômodo
 const VEL_INICIAL = 200, VEL_MAXIMA = 400; // pixels por segundo
 const VEL_GANHO = .25;          // +0,25 px/s a cada metro: chega na velocidade máxima por volta de 800 m
@@ -1383,7 +1383,7 @@ function desenhaPoder(c) {
 }
 // no canto de cima: quais poderes estão ligados (o ímã com um anel mostrando o tempo que falta)
 function desenhaPoderesAtivos() {
-  // linha 1: as vidas (3 mosquinhas paradas, sem fundo; a que se perdeu fica apagada)
+  // linha 1: as vidas (mosquinhas paradas, sem fundo; a que se perdeu fica apagada)
   for (let i = 0; i < VIDAS_MAX; i++) desenhaMosquinha(36 + i * 46, 37, .85, i < vidas ? 1 : .22, 0);
   // linha 2: os poderes ligados (o ímã com um anel mostrando o tempo que falta)
   let x = 34; const y = 88;
