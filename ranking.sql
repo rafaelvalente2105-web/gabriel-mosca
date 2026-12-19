@@ -33,6 +33,31 @@ drop policy if exists "todos leem o ranking" on public.ranking;
 create policy "todos leem o ranking" on public.ranking
   for select to anon, authenticated using (true);
 
+-- 0) Apelidos proibidos (palavrões e ofensas mais óbvias).
+--    Antes de comparar, o apelido é "limpo": minúsculo, sem acento, números viram letras
+--    (0→o 1→i 3→e 4→a 5→s 7→t) e letras repetidas viram uma só (puuuta → puta).
+--    Lista A: proibida em qualquer parte do apelido (sem contar espaço, ponto, traço).
+--    Lista B: palavras curtas, proibidas só como palavra separada (para não pegar "Cuca").
+create or replace function public.normaliza_nick(p text)
+returns text language sql immutable as $$
+  select regexp_replace(
+    translate(lower(coalesce(p, '')), 'áàâãäéèêëíìîïóòôõöúùûüçñ013457', 'aaaaaeeeeiiiiooooouuuucnoieast'),
+    '(.)\1+', '\1', 'g');
+$$;
+create or replace function public.nick_proibido(p text)
+returns boolean language sql immutable as $$
+  with n as (select normaliza_nick(p) as limpo)
+  select exists (
+      select 1 from n, unnest(array['porra','caralho','krl','krlh','puta','putinha','putaria','fdp','filhadaputa','filhodaputa','vsf','vtnc','tnc','tomanocu','pqp','foder','fode','fodase','fuder','merda','bosta','buceta','boceta','xoxota','xereca','xota','piroca','pirocao','caceta','cacete','penis','vagina','rabao','bunda','punheta','siririca','boquete','gozar','gozo','transar','sexo','porno','nude','nudes','tesao','chupa','mamada','estupra','estupro','estulpra','pedofilo','pedofilia','viado','viadinho','bicha','baitola','boiola','sapatao','traveco','crioulo','nazi','nazista','hitler','retardado','mongol','aleijado','macacopreto','pretomacaco','pretoimundo','pretosujo','tuairma','tuamae','suamae']) w
+      -- palavras normais que têm um palavrão dentro (com-PUTA-dor, de-PUTA-do, dis-PUTA) não contam
+      where regexp_replace(regexp_replace(regexp_replace(n.limpo, '[^a-z]', '', 'g'), '(.)\1+', '\1', 'g'),
+                           'computa|deputad|reputa|disputa|imputa', '', 'g') like '%' || normaliza_nick(w) || '%'
+    ) or exists (
+      select 1 from n, unnest(regexp_split_to_array(n.limpo, '[^a-z]+')) t
+      where t = any (select normaliza_nick(b) from unnest(array['cu','cuzao','cuzinho','pau','pica','rola','pinto','saco','teta','peito','xana','corno','rapariga','vagabunda','piranha','prostituta','anus']) b)
+    );
+$$;
+
 -- 3) Pergunta "esse apelido está livre para este aparelho?"
 --    Responde sim se ninguém usa o apelido ou se ele já é deste aparelho.
 create or replace function public.nick_livre(p_nick text, p_dono uuid)
@@ -80,6 +105,9 @@ begin
   if not found then
     if n !~ '^[A-Za-z0-9À-ÿ _.-]{2,16}$' then
       raise exception 'apelido inválido';
+    end if;
+    if nick_proibido(n) then
+      raise exception 'apelido proibido';
     end if;
     select * into atual from ranking where lower(nick) = lower(n) for update;
     if not found then

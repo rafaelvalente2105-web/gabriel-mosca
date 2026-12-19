@@ -258,11 +258,29 @@ async function nickLivre(n) {
     return (await r.json()) === true;
   } catch (e) { return null }
 }
-// Botão Jogar da tela inicial: antes de fixar o apelido, confere se ele não é de outra pessoa.
+// Apelidos proibidos (a mesma lista do banco, em ranking.sql; o banco confere de novo ao salvar).
+// Lista A: proibida em qualquer parte do apelido. Lista B: palavras curtas, só como palavra separada.
+const PROIBIDOS_A = ["porra", "caralho", "krl", "krlh", "puta", "putinha", "putaria", "fdp", "filhadaputa", "filhodaputa", "vsf", "vtnc", "tnc", "tomanocu", "pqp", "foder", "fode", "fodase", "fuder", "merda", "bosta", "buceta", "boceta", "xoxota", "xereca", "xota", "piroca", "pirocao", "caceta", "cacete", "penis", "vagina", "rabao", "bunda", "punheta", "siririca", "boquete", "gozar", "gozo", "transar", "sexo", "porno", "nude", "nudes", "tesao", "chupa", "mamada", "estupra", "estupro", "estulpra", "pedofilo", "pedofilia", "viado", "viadinho", "bicha", "baitola", "boiola", "sapatao", "traveco", "crioulo", "nazi", "nazista", "hitler", "retardado", "mongol", "aleijado", "macacopreto", "pretomacaco", "pretoimundo", "pretosujo", "tuairma", "tuamae", "suamae"];
+const PROIBIDOS_B = ["cu", "cuzao", "cuzinho", "pau", "pica", "rola", "pinto", "saco", "teta", "peito", "xana", "corno", "rapariga", "vagabunda", "piranha", "prostituta", "anus"];
+const limpaNick = t => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+  .replace(/[013457]/g, c => ({ 0: 'o', 1: 'i', 3: 'e', 4: 'a', 5: 's', 7: 't' })[c]).replace(/(.)\1+/g, '$1');
+function nickProibido(t) {
+  // palavras normais que têm um palavrão dentro (com-PUTA-dor, de-PUTA-do, dis-PUTA) não contam
+  const limpo = limpaNick(t), junto = limpo.replace(/[^a-z]/g, '').replace(/(.)\1+/g, '$1').replace(/computa|deputad|reputa|disputa|imputa/g, '');
+  if (PROIBIDOS_A.some(w => junto.includes(limpaNick(w)))) return true;
+  const palavras = limpo.split(/[^a-z]+/);
+  return PROIBIDOS_B.some(w => palavras.includes(limpaNick(w)));
+}
+// Botão Jogar da tela inicial: antes de fixar o apelido, confere se ele não é proibido nem de outra pessoa.
 let conferindo = false;
 async function iniciar() {
   const n = nickDigitado();
   if (nickFixo || !NICK_OK.test(n)) { comeca(); return }
+  if (nickProibido(n)) {
+    $('nickDica').textContent = 'Esse apelido não é permitido. Escolha outro.';
+    $('nick').focus(); $('nick').select();
+    return;
+  }
   if (conferindo) return;
   conferindo = true; $('bStart').disabled = true; $('nickDica').textContent = 'Conferindo o apelido…';
   const livre = await nickLivre(n);
@@ -362,6 +380,12 @@ async function enviaPontos(p) {
       body: JSON.stringify({ p_nick: n, p_pontos: p, p_metros: metros(), p_pratos: nPratos, p_dono: dono }) });
     if (!r.ok) {
       const erro = await r.json().catch(() => ({}));
+      if (/apelido proibido/.test(erro.message)) {
+        nickFixo = ''; try { localStorage.removeItem(NICK_FIXO) } catch (e) {}
+        $('nick').value = ''; mostraNick();
+        $('oRank').textContent = 'Esse apelido não é permitido, então esses pontos não entraram. Recarregue a página e escolha outro.';
+        mostraTop5(); return;
+      }
       if (/apelido em uso/.test(erro.message)) {
         // o apelido é de outro aparelho: solta o apelido daqui para a pessoa escolher outro
         nickFixo = ''; try { localStorage.removeItem(NICK_FIXO) } catch (e) {}
