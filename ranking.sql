@@ -15,6 +15,9 @@ create table if not exists public.ranking (
 -- "dono" = código secreto do aparelho que criou o apelido (fica guardado no navegador da pessoa).
 -- Só esse aparelho consegue somar pontos naquele apelido.
 alter table public.ranking add column if not exists dono uuid;
+-- quando esse aparelho mandou pontos pela última vez (para o limite de frequência).
+-- Como não está na lista de colunas liberadas para leitura, ninguém de fora vê.
+alter table public.ranking add column if not exists ultimo_envio timestamptz;
 -- o jogador escolhe até 16 letras (a função confere); o banco aceita até 30 para o dono do jogo
 -- poder renomear alguém com um nome maior
 alter table public.ranking drop constraint if exists ranking_nick_check;
@@ -81,7 +84,7 @@ $$;
 --    no banco (ex.: apelido feio renomeado). Só troca o resultado se for MAIOR.
 --    Devolve o apelido que ficou valendo, para o jogo atualizar o nome na tela.
 drop function if exists public.registra_pontos(text, integer, integer, integer);        -- versão antiga, sem dono
-drop function if exists public.registra_pontos(text, integer, integer, integer, uuid);  -- versão que não devolvia o nome
+drop function if exists public.registra_pontos(text, integer, integer, integer, uuid);  -- recria sempre (mudou o que devolve)
 create function public.registra_pontos(p_nick text, p_pontos integer, p_metros integer, p_pratos integer, p_dono uuid)
 returns text
 language plpgsql
@@ -91,6 +94,7 @@ as $$
 declare
   n text := regexp_replace(btrim(p_nick), '\s+', ' ', 'g');
   atual ranking%rowtype;
+  resto integer;
 begin
   if p_pontos is null or p_pontos < 0 or p_pontos > 100000
      or p_metros is null or p_metros < 0 or p_pratos is null or p_pratos < 0 then
@@ -98,6 +102,18 @@ begin
   end if;
   if p_dono is null then
     raise exception 'aparelho inválido';
+  end if;
+
+  -- REGRA DE COERÊNCIA: pontos = metros + pratos × 10 + desenhos × 67.
+  -- O que sobra depois de tirar metros e pratos tem que ser um número exato de desenhos.
+  resto := p_pontos - p_metros - p_pratos * 10;
+  if resto < 0 or resto % 67 <> 0 then
+    raise exception 'pontuação inválida';
+  end if;
+  -- e não dá para comer mais do que o caminho permite (com folga, mesmo usando o ímã):
+  -- no máximo 1 prato a cada 2 metros e 1 desenho a cada 40 metros (+ uma margem pequena)
+  if p_pratos > p_metros / 2 + 5 or resto / 67 > p_metros / 40 + 2 then
+    raise exception 'pontuação impossível';
   end if;
 
   -- o aparelho já tem linha? os pontos vão para ela, com o nome que estiver lá
@@ -111,8 +127,8 @@ begin
     end if;
     select * into atual from ranking where lower(nick) = lower(n) for update;
     if not found then
-      insert into ranking (nick, pontos, metros, pratos, dono)
-      values (n, p_pontos, p_metros, p_pratos, p_dono)
+      insert into ranking (nick, pontos, metros, pratos, dono, ultimo_envio)
+      values (n, p_pontos, p_metros, p_pratos, p_dono, now())
       on conflict ((lower(nick))) do nothing;
       return n;
     end if;
@@ -121,12 +137,21 @@ begin
     end if;
   end if;
 
+  -- LIMITE DE FREQUÊNCIA: entre um envio e outro do mesmo aparelho tem que passar
+  -- pelo menos o tempo de jogar aquela distância (a mosca anda no máximo ~6,2 m por segundo;
+  -- uso 7 para dar folga), e nunca menos de 3 segundos.
+  if atual.dono = p_dono and atual.ultimo_envio is not null
+     and now() - atual.ultimo_envio < make_interval(secs => greatest(3, p_metros / 7.0)) then
+    raise exception 'muito rápido';
+  end if;
+
   update ranking set
     dono          = p_dono,
     pontos        = greatest(pontos, p_pontos),
     metros        = case when p_pontos > pontos then p_metros else metros end,
     pratos        = case when p_pontos > pontos then p_pratos else pratos end,
-    atualizado_em = case when p_pontos > pontos then now() else atualizado_em end
+    atualizado_em = case when p_pontos > pontos then now() else atualizado_em end,
+    ultimo_envio  = now()
   where lower(nick) = lower(atual.nick);
   return atual.nick;
 end;
