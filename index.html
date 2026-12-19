@@ -500,6 +500,7 @@ let nRabiscos = 0, nCriados = 0;  // desenhos especiais pegos e móveis criados 
 // poderes e inimigo: tempo de ímã que falta, se tem bolha, tempo de "piscando" depois de estourar,
 // o spray de inseticida (ou null) e as nuvens de veneno que ele atirou
 let imaT = 0, bolha = false, invul = 0, spray = null, nuvens = [], proxSpray = 0;
+let vidas = 3;  // vidas contra o spray
 // cômodo atual, o anterior (para a transição), quanto do fundo novo já apareceu, últimos móveis sorteados
 let comodo = 0, comodoAntes = 0, mistura = 1, ultimoCima, ultimoBaixo;
 // ===== REGRAS DE PONTUAÇÃO E DIFICULDADE =====
@@ -521,6 +522,9 @@ const INVUL_TEMPO = 1.2;        // depois que a bolha estoura, 1,2 s piscando se
 const SPRAY_DESDE = 120;        // aparece a partir de 120 m
 const SPRAY_INTERVALO = [11, 17]; // segundos entre um spray e outro (diminui com a distância)
 const SPRAY_TIROS = 3;          // cada spray atira 3 nuvens de veneno
+// ----- vidas (só contra o spray; bater em móvel ou no chão continua matando na hora) -----
+const VIDAS_MAX = 3;
+const CHANCE_VIDA = .07;        // 7% dos móveis trazem uma vidinha voando (só se faltar vida)
 const METROS_POR_COMODO = 200;  // a cada 200 m a mosca entra no próximo cômodo
 const VEL_INICIAL = 170, VEL_MAXIMA = 380; // pixels por segundo
 const COMIDAS = ['macarrao', 'pizza', 'bolo', 'burger', 'salada'];
@@ -530,7 +534,7 @@ function zera() {
   moveis = []; pratos = []; efeitos = []; rastro = [];
   vel = VEL_INICIAL; distProx = 140; nPratos = 0; nRabiscos = 0; nCriados = 0; distancia = 0; fundoX = 0;
   comodo = comodoAntes = 0; mistura = 1; ultimoCima = ultimoBaixo = undefined;
-  imaT = 0; bolha = false; invul = 0; spray = null; nuvens = []; proxSpray = SPRAY_INTERVALO[0] + Math.random() * (SPRAY_INTERVALO[1] - SPRAY_INTERVALO[0]);
+  imaT = 0; bolha = false; invul = 0; spray = null; nuvens = []; vidas = VIDAS_MAX; proxSpray = SPRAY_INTERVALO[0] + Math.random() * (SPRAY_INTERVALO[1] - SPRAY_INTERVALO[0]);
 }
 function metros() { return Math.floor(distancia / PX_POR_METRO) }
 function pontos() { return metros() + nPratos * PONTOS_PRATO + nRabiscos * PONTOS_RABISCO }
@@ -633,8 +637,12 @@ function novoMovel() {
     }
   }
   if (!rabiscoBorda && Math.random() < .75) pratos.push({ x: cx, y: meio, tipo: pick(), pega: false, fase: Math.random() * 6 });
+  // vidinha: uma mosquinha com coração que fica voando para cima e para baixo entre os móveis
+  if (!rabiscoEntre && vidas < VIDAS_MAX && Math.random() < CHANCE_VIDA) {
+    const base = rnd(220, CHAO - 220);
+    pratos.push({ x: cx + w / 2 + 95, y: base, base, tipo: 'vida', pega: false, fase: Math.random() * 6 });
   // item especial (ímã ou bolha): no espaço entre este móvel e o próximo, numa altura do meio
-  if (!rabiscoEntre && metros() > 20 && Math.random() < CHANCE_PODER) {
+  } else if (!rabiscoEntre && metros() > 20 && Math.random() < CHANCE_PODER) {
     pratos.push({ x: cx + w / 2 + 95, y: rnd(200, CHAO - 200), tipo: Math.random() < .5 ? 'ima' : 'bolha', pega: false, fase: Math.random() * 6 });
   } else if (!rabiscoEntre && Math.random() < .45) {
     const y = Math.max(110, Math.min(CHAO - 60, meio + (Math.random() - .5) * 240));
@@ -748,15 +756,21 @@ function atualiza(dt) {
 
   for (const c of pratos) {
     c.x -= dx;
+    if (c.tipo === 'vida') c.y = c.base + Math.sin(t * 2.2 + c.fase) * 55;   // a vidinha voa sozinha
     // ímã ligado: comida e desenho perto da mosca voam até ela
     c.puxado = false;
-    if (imaT > 0 && !c.pega && c.tipo !== 'ima' && c.tipo !== 'bolha') {
+    if (imaT > 0 && !c.pega && c.tipo !== 'ima' && c.tipo !== 'bolha' && c.tipo !== 'vida') {
       const ax = mosca.x - c.x, ay = mosca.y - c.y, d = Math.hypot(ax, ay);
       if (d < IMA_RAIO && d > 1) { const passo = Math.min(d, IMA_FORCA * dt); c.x += ax / d * passo; c.y += ay / d * passo; c.puxado = true }
     }
     if (!c.pega && Math.hypot(c.x - mosca.x, c.y + Math.sin(t * 3 + c.fase) * 6 - mosca.y) < mosca.r + 28) {
       c.pega = true;
-      if (c.tipo === 'ima' || c.tipo === 'bolha') {
+      if (c.tipo === 'vida') {
+        vidas = Math.min(VIDAS_MAX, vidas + 1);
+        efeitos.push({ x: c.x, y: c.y, t: 0, dur: 1, txt: '+1 VIDA', grande: true });
+        for (let i = 0; i < 16; i++) efeitos.push({ x: c.x, y: c.y, t: 0, dur: .6, cor: i % 2 ? '#ff5d8f' : '#2ef59a', vx: Math.cos(i / 16 * 6.28) * 200, vy: Math.sin(i / 16 * 6.28) * 200 });
+        [660, 990, 1320].forEach((f, i) => setTimeout(() => bip(f, f, .1, 'triangle', .05), i * 80));
+      } else if (c.tipo === 'ima' || c.tipo === 'bolha') {
         pegaPoder(c);
       } else if (c.tipo === 'rabisco') {
         // desenho especial: 67 pontos, mais faíscas (amarelas e verdes) e um som mais comprido
@@ -788,7 +802,17 @@ function pegaPoder(c) {
 function bateu(causa) {
   if (invul > 0) return;
   if (bolha) { estouraBolha(); return }
+  if (causa === 'spray' && vidas > 1) { perdeVida(); return }
+  if (causa === 'spray') vidas = 0;
   morre(causa);
+}
+// o veneno pegou, mas ainda tinha vida: perde uma mosquinha lá em cima e fica piscando um pouco
+function perdeVida() {
+  vidas--; invul = INVUL_TEMPO;
+  efeitos.push({ x: mosca.x, y: mosca.y, t: 0, dur: .9, txt: '-1 VIDA' });
+  for (let i = 0; i < 12; i++) efeitos.push({ x: mosca.x, y: mosca.y, t: 0, dur: .5, cor: '#b6f06a', vx: Math.cos(i / 12 * 6.28) * 170, vy: Math.sin(i / 12 * 6.28) * 170 });
+  bip(420, 120, .3, 'sawtooth', .05);
+  tremor = reduz ? 0 : 6;
 }
 function estouraBolha() {
   bolha = false; invul = INVUL_TEMPO;
@@ -1259,6 +1283,7 @@ function desenhaRabisco(c) {
 function desenhaPrato(c) {
   if (c.tipo === 'rabisco') return desenhaRabisco(c);
   if (c.tipo === 'ima' || c.tipo === 'bolha') return desenhaPoder(c);
+  if (c.tipo === 'vida') return desenhaVida(c);
   if (c.puxado) {   // faisquinha do ímã ligando a comida à mosca
     ctx.strokeStyle = '#ff5a4a88'; ctx.lineWidth = 2; ctx.setLineDash([5, 6]);
     ctx.beginPath(); ctx.moveTo(c.x, c.y); ctx.lineTo(mosca.x, mosca.y); ctx.stroke(); ctx.setLineDash([]);
@@ -1339,15 +1364,50 @@ function desenhaPoder(c) {
 }
 // no canto de cima: quais poderes estão ligados (o ímã com um anel mostrando o tempo que falta)
 function desenhaPoderesAtivos() {
-  let x = 34;
-  const fundo = () => { ctx.fillStyle = '#170e2ccc'; ctx.beginPath(); ctx.arc(x, 36, 22, 0, 7); ctx.fill() };
+  // linha 1: as vidas (3 mosquinhas paradas, sem fundo; a que se perdeu fica apagada)
+  for (let i = 0; i < VIDAS_MAX; i++) desenhaMosquinha(36 + i * 46, 37, .85, i < vidas ? 1 : .22, 0);
+  // linha 2: os poderes ligados (o ímã com um anel mostrando o tempo que falta)
+  let x = 34; const y = 88;
+  const fundo = () => { ctx.fillStyle = '#170e2ccc'; ctx.beginPath(); ctx.arc(x, y, 22, 0, 7); ctx.fill() };
   if (imaT > 0) {
-    fundo(); desenhaIma(x, 37, .62);
+    fundo(); desenhaIma(x, y + 1, .62);
     ctx.strokeStyle = '#ff5a4a'; ctx.lineWidth = 4; ctx.lineCap = 'round';
-    ctx.beginPath(); ctx.arc(x, 36, 22, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * imaT / IMA_TEMPO); ctx.stroke();
+    ctx.beginPath(); ctx.arc(x, y, 22, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * imaT / IMA_TEMPO); ctx.stroke();
     x += 52;
   }
-  if (bolha) { fundo(); desenhaBolha(x, 36, 15, t) }
+  if (bolha) { fundo(); desenhaBolha(x, y, 15, t) }
+}
+// mosquinha simples (para as vidas no topo e para o item de vida)
+function desenhaMosquinha(x, y, s, alfa, asa) {
+  ctx.save(); ctx.globalAlpha = alfa; ctx.translate(x, y); ctx.scale(s, s);
+  const ab = Math.sin(asa);
+  ctx.fillStyle = '#eefaffcc'; ctx.strokeStyle = '#9fc6dd'; ctx.lineWidth = 1.5;
+  ctx.save(); ctx.translate(-4, -8); ctx.rotate(-.3 + ab * .5); ctx.beginPath(); ctx.ellipse(-4, -12, 8, 16, -.3, 0, 7); ctx.fill(); ctx.stroke(); ctx.restore();
+  const gb = ctx.createLinearGradient(-20, -10, 10, 14); gb.addColorStop(0, '#3fb37a'); gb.addColorStop(.45, '#1f4f45'); gb.addColorStop(1, '#141414');
+  ctx.fillStyle = gb; ctx.beginPath(); ctx.ellipse(-7, 2, 14, 10, 0, 0, 7); ctx.fill();
+  ctx.fillStyle = '#262626'; ctx.beginPath(); ctx.ellipse(6, 0, 8, 8, 0, 0, 7); ctx.fill();
+  ctx.fillStyle = '#1b1b1b'; ctx.beginPath(); ctx.arc(14, 1, 7, 0, 7); ctx.fill();
+  ctx.fillStyle = '#e6402f'; ctx.beginPath(); ctx.ellipse(16, -4, 6, 7, .3, 0, 7); ctx.fill();
+  ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(18, -7, 2, 0, 7); ctx.fill();
+  ctx.restore();
+}
+function coracao(x, y, r, cor) {
+  ctx.fillStyle = cor; ctx.beginPath();
+  ctx.moveTo(x, y + r * .9);
+  ctx.bezierCurveTo(x - r * 1.4, y - r * .1, x - r * .7, y - r * 1.2, x, y - r * .4);
+  ctx.bezierCurveTo(x + r * .7, y - r * 1.2, x + r * 1.4, y - r * .1, x, y + r * .9);
+  ctx.fill();
+}
+function desenhaVida(c) {
+  const br = 36 + Math.sin(t * 6 + c.fase) * 4;
+  const gl = ctx.createRadialGradient(c.x, c.y, 8, c.x, c.y, br);
+  gl.addColorStop(0, '#ff5d8f88'); gl.addColorStop(1, '#ff5d8f00');
+  ctx.fillStyle = gl; ctx.beginPath(); ctx.arc(c.x, c.y, br, 0, 7); ctx.fill();
+  desenhaMosquinha(c.x - 6, c.y + 4, 1.1, 1, t * 38 + c.fase);
+  const bate = 1 + Math.sin(t * 8) * .12;   // coração pulsando
+  coracao(c.x + 16, c.y - 22, 15 * bate, '#2b1a12');
+  coracao(c.x + 16, c.y - 23, 12 * bate, '#ff3d6e');
+  ctx.fillStyle = '#ffffffaa'; ctx.beginPath(); ctx.arc(c.x + 11, c.y - 27, 3, 0, 7); ctx.fill();
 }
 function desenhaNuvem(n) {
   ctx.save(); ctx.translate(n.x, n.y);
