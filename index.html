@@ -1,0 +1,1181 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gabriel Mosca</title>
+<meta name="claude:search" content="Gabriel Mosca: jogo de navegador no estilo Flappy Bird e do jogo do dinossauro, em que você controla uma mosca voando pela casa e o placar conta a distância voada, ficando mais rápido quanto mais longe. Toque, clique ou aperte espaço para bater as asas, desvie de móveis de tamanhos variados (geladeira, televisão, sofá, cama, guarda-roupa, fogão, máquina de lavar, ventilador, lustre e plantas) e colete pratos de comida pelo caminho. Passa por cozinha, sala, quarto e banheiro, com música de fundo e botão para ligar e desligar o som.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#c8412b,#3a130d);--ink:#fff;--card:light-dark(#2b1a12,#1c0f0a);--acc:#ffd23f}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Manrope,system-ui,sans-serif;overflow-x:clip;display:flex;flex-direction:column;align-items:center}
+header{width:100%;max-width:520px;padding:14px 16px 10px;display:flex;align-items:flex-end;justify-content:space-between;gap:12px;flex-wrap:wrap}
+h1{margin:0;font-size:clamp(30px,7vw,44px);line-height:1.05;font-weight:800;letter-spacing:-.02em}
+header p{margin:2px 0 0;font-size:15px;opacity:.85}
+.stats{display:flex;gap:8px}
+.stat{background:var(--card);border-radius:14px;padding:6px 10px;text-align:center;min-width:62px}
+.stat b{display:block;font-size:22px;line-height:1.1;color:var(--acc)}
+.stat span{font-size:13px;opacity:.8}
+main{position:relative;width:min(100% - 24px,480px);aspect-ratio:2/3;max-height:calc(100dvh - 120px);border-radius:24px;overflow:hidden;box-shadow:0 18px 40px #0005;margin-bottom:16px}
+@supports (max-height:1dvh){main{width:min(100% - 24px,480px,(100dvh - 120px)*2/3)}}
+canvas{display:block;width:100%;height:100%;touch-action:none;cursor:pointer}
+.ov{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:24px;text-align:center;background:#2b1a12aa;transition:opacity .2s}
+.ov[hidden]{display:none}
+.ov h2{margin:0;font-size:clamp(30px,8vw,42px);line-height:1.05;font-weight:800}
+.ov p{margin:0;max-width:30ch;font-size:16px}
+.ov .big{font-size:20px;font-weight:700;color:var(--acc)}
+button{font:800 18px Manrope,sans-serif;min-height:48px;padding:10px 28px;border:0;border-radius:999px;background:var(--acc);color:#2b1a12;cursor:pointer;box-shadow:0 4px 0 #b88a00}
+button:active{transform:translateY(2px);box-shadow:0 2px 0 #b88a00}
+button:focus-visible{outline:3px solid #fff;outline-offset:3px}
+.keys{font-size:14px;opacity:.85}
+.som{position:absolute;top:12px;right:12px;z-index:2;width:48px;height:48px;min-height:0;padding:0;border-radius:50%;background:#2b1a12cc;color:#fff;box-shadow:none;display:grid;place-items:center}
+.som:active{transform:scale(.94);box-shadow:none}
+.som svg{width:24px;height:24px}
+label.nick{font-size:15px;font-weight:700;margin-top:4px}
+#nick{font:700 16px Manrope,sans-serif;width:min(100%,260px);min-height:46px;padding:10px 16px;border:2px solid #ffffff55;border-radius:14px;background:#ffffffee;color:#2b1a12;text-align:center}
+#nick:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.dica{font-size:13px!important;opacity:.8}
+.rank{width:min(100% - 24px,480px);background:var(--card);border-radius:22px;padding:16px 18px 18px;margin-bottom:28px}
+.rank h2{margin:0 0 4px;font-size:24px;line-height:1.1}
+.rank p{margin:0 0 8px;font-size:14px;opacity:.85}
+.rank ol{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.rank li{display:grid;grid-template-columns:2.4em minmax(0,1fr) auto auto;gap:10px;align-items:center;padding:8px 12px;border-radius:12px;background:#ffffff12;font-size:15px}
+.rank li:nth-child(-n+3) .pos{color:var(--acc)}
+.rank li.eu{background:var(--acc);color:#2b1a12}
+.rank li.eu .pos{color:#2b1a12}
+.rank .pos{font-weight:800}
+.rank .nome{font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rank .pts{font-weight:800}
+.rank .m{font-size:13px;opacity:.75;min-width:4.5em;text-align:end}
+@media (prefers-reduced-motion:reduce){.ov{transition:none}}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>Gabriel Mosca</h1>
+    <p>Voe longe, desvie dos móveis e coma tudo que der.</p>
+  </div>
+  <div class="stats">
+    <div class="stat"><b id="sPratos">0</b><span>pratos</span></div>
+    <div class="stat"><b id="sMetros">0 m</b><span>distância</span></div>
+    <div class="stat"><b id="sPontos">0</b><span>pontos</span></div>
+    <div class="stat"><b id="sRecorde">0</b><span>recorde</span></div>
+  </div>
+</header>
+<main>
+  <canvas id="cv" aria-label="Tela do jogo"></canvas>
+  <!-- música de fundo: "Mosca tem que moscar" (Razed & Arthresh) -->
+  <audio id="musica" src="musica.mp3" loop preload="auto"></audio>
+  <button class="som" id="bSom" type="button"></button>
+  <div class="ov" id="ovStart">
+    <h2>Bora voar?</h2>
+    <p>Toque na tela, clique ou aperte <b>espaço</b> para bater as asas. Cada metro voado vale 1 ponto e cada prato vale 10. Quanto mais longe, mais rápido.</p>
+    <p>Atravesse a casa toda: cozinha, sala, quarto e banheiro.</p>
+    <label class="nick" for="nick">Seu apelido no ranking</label>
+    <input id="nick" maxlength="16" autocomplete="nickname" spellcheck="false" placeholder="ex.: Gabriel">
+    <p class="dica" id="nickDica">De 2 a 16 letras ou números.</p>
+    <button id="bStart">Jogar</button>
+  </div>
+  <div class="ov" id="ovOver" hidden>
+    <h2>Splat!</h2>
+    <p class="big" id="oResumo"></p>
+    <p id="oDetalhe"></p>
+    <p id="oComodo"></p>
+    <p id="oRecorde"></p>
+    <p id="oRank"></p>
+    <button id="bAgain">Jogar de novo</button>
+    <p class="keys">ou aperte espaço</p>
+  </div>
+</main>
+<section class="rank" aria-labelledby="tRank">
+  <h2 id="tRank">Ranking</h2>
+  <p id="rStatus">Carregando…</p>
+  <ol id="rLista"></ol>
+</section>
+
+<script>
+{
+const W = 480, H = 720, CHAO = H - 70;
+const cv = document.getElementById('cv'), ctx = cv.getContext('2d');
+const $ = id => document.getElementById(id);
+const reduz = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+// ---------- recorde salvo ----------
+let recorde = 0;
+const boot = d => { recorde = d?.recordeV3 | 0; try { recorde = Math.max(recorde, +localStorage.getItem('gabriel-mosca-recorde-v3') || 0) } catch (e) {} ; $('sRecorde').textContent = recorde };
+window.claude?.hot?.ready ? window.claude.hot.ready(boot) : boot(window.claude?.hot?.data ?? {});
+window.claude?.hot?.snapshot?.(() => ({ recordeV3: recorde }));
+function salvaRecorde() { try { localStorage.setItem('gabriel-mosca-recorde-v3', recorde) } catch (e) {} }
+
+// ---------- música de fundo ----------
+// A música começa sempre ligada. O jogo tenta tocar assim que a página abre;
+// se o navegador bloquear (muitos só deixam tocar som depois de um clique ou tecla),
+// ela começa no primeiro toque, clique ou tecla em qualquer lugar da página.
+const musica = $('musica'); musica.volume = .5;
+let somLigado = true;
+const ICONE = {
+  on: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19.5 5.5a9 9 0 0 1 0 13"/></svg>',
+  off: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path d="M17 9l5 6M22 9l-5 6"/></svg>',
+};
+// O ícone mostra o que está acontecendo DE VERDADE: alto-falante com ondas = música tocando.
+// Ele é atualizado pelos eventos 'play' e 'pause' do próprio áudio, então nunca fica mentindo.
+function mostraBotaoSom() {
+  const tocando = !musica.paused;
+  $('bSom').innerHTML = tocando ? ICONE.on : ICONE.off;
+  $('bSom').setAttribute('aria-label', tocando ? 'Pausar música' : 'Tocar música');
+}
+musica.addEventListener('play', mostraBotaoSom);
+musica.addEventListener('pause', mostraBotaoSom);
+function tocaMusica() { if (somLigado && musica.paused) musica.play().catch(() => {}) }
+// Um clique no botão sempre faz o oposto do que está acontecendo agora:
+// tocando → pausa (e desliga os bipes); parada → toca (e liga os bipes).
+$('bSom').addEventListener('click', () => {
+  if (musica.paused) { somLigado = true; tocaMusica() }
+  else { somLigado = false; musica.pause() }
+});
+mostraBotaoSom();
+tocaMusica();
+for (const ev of ['pointerdown', 'keydown']) addEventListener(ev, e => { if (!e.target.closest?.('#bSom')) tocaMusica() }, { capture: true });
+
+// ---------- ranking online ----------
+// Os pontos ficam guardados num banco de dados no Supabase (passo a passo em PASSO-A-PASSO.md).
+// Cole aqui o endereço do projeto e a chave "publishable" (ou "anon"). Essa chave pode ficar
+// no código, à vista: ela só deixa fazer o que as regras do banco (ranking.sql) permitem,
+// que é ler o ranking e registrar pontos pela função registra_pontos.
+const RANKING = {
+  url: '',     // ex.: 'https://abcdefgh.supabase.co'
+  chave: '',   // ex.: 'sb_publishable_...'
+};
+const rankingLigado = () => !!(RANKING.url && RANKING.chave);
+const NICK_OK = /^[A-Za-z0-9À-ÿ _.-]{2,16}$/;
+const nickAtual = () => $('nick').value.trim().replace(/\s+/g, ' ');
+try { $('nick').value = localStorage.getItem('gabriel-mosca-nick') || '' } catch (e) {}
+$('nick').addEventListener('input', () => {
+  try { localStorage.setItem('gabriel-mosca-nick', nickAtual()) } catch (e) {}
+  const n = nickAtual();
+  $('nickDica').textContent = !n ? 'De 2 a 16 letras ou números.' : NICK_OK.test(n) ? 'Boa! Seus pontos vão para o ranking.' : 'Use de 2 a 16 letras, números, espaço, ponto ou traço.';
+});
+const cabecalhos = () => ({ apikey: RANKING.chave, Authorization: 'Bearer ' + RANKING.chave, 'Content-Type': 'application/json' });
+
+async function carregaRanking() {
+  if (!rankingLigado()) { $('rStatus').textContent = 'O ranking online liga quando o jogo estiver na internet, ligado ao banco de dados.'; return }
+  try {
+    const r = await fetch(`${RANKING.url}/rest/v1/ranking?select=nick,pontos,metros&order=pontos.desc,atualizado_em.asc&limit=10`, { headers: cabecalhos() });
+    if (!r.ok) throw new Error(r.status);
+    desenhaRanking(await r.json());
+  } catch (e) { $('rStatus').textContent = 'Não deu para carregar o ranking agora.' }
+}
+// Os apelidos vêm de outras pessoas: entram como texto (textContent), nunca como HTML.
+function desenhaRanking(lista) {
+  const eu = nickAtual().toLowerCase(), ol = $('rLista');
+  ol.replaceChildren(...lista.map((l, i) => {
+    const li = document.createElement('li');
+    if (String(l.nick).toLowerCase() === eu) li.className = 'eu';
+    for (const [cls, txt] of [['pos', `${i + 1}º`], ['nome', l.nick], ['pts', `${l.pontos} pts`], ['m', `${l.metros} m`]]) {
+      const sp = document.createElement('span'); sp.className = cls; sp.textContent = txt; li.append(sp);
+    }
+    return li;
+  }));
+  $('rStatus').textContent = lista.length ? 'Os 10 melhores. Vale o melhor resultado de cada apelido.' : 'Ninguém no ranking ainda. Seja o primeiro!';
+}
+async function enviaPontos(p) {
+  const n = nickAtual();
+  if (!rankingLigado()) { $('oRank').textContent = ''; return }
+  if (!NICK_OK.test(n)) { $('oRank').textContent = 'Coloque um apelido na tela inicial para entrar no ranking.'; return }
+  $('oRank').textContent = 'Salvando no ranking…';
+  try {
+    const r = await fetch(`${RANKING.url}/rest/v1/rpc/registra_pontos`, { method: 'POST', headers: cabecalhos(),
+      body: JSON.stringify({ p_nick: n, p_pontos: p, p_metros: metros(), p_pratos: nPratos }) });
+    if (!r.ok) throw new Error(r.status);
+    $('oRank').textContent = `Ranking atualizado, ${n}!`;
+    carregaRanking();
+  } catch (e) { $('oRank').textContent = 'Não deu para salvar no ranking (sem internet?).' }
+}
+carregaRanking();
+
+// ---------- tamanho do canvas (nítido em tela retina) ----------
+function ajusta() {
+  const r = cv.getBoundingClientRect(), dpr = Math.min(devicePixelRatio || 1, 2);
+  cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr);
+}
+new ResizeObserver(ajusta).observe(cv);
+
+// ---------- fundos dos cômodos (cada um desenhado uma vez só, numa tela escondida) ----------
+// O fundo tem 960px de largura e se repete; ele anda devagar para dar sensação de profundidade.
+function novaTela() { const c = document.createElement('canvas'); c.width = 960; c.height = H; return [c, c.getContext('2d')] }
+
+// pedaços que mais de um cômodo usa
+function janela(g, x, y, noite) {
+  g.fillStyle = '#fff'; rr(g, x - 8, y - 8, 176, 156, 14); g.fill();
+  const sk = g.createLinearGradient(0, y, 0, y + 140);
+  sk.addColorStop(0, noite ? '#13235b' : '#5ec8ff'); sk.addColorStop(1, noite ? '#3b4f9a' : '#c9f0ff');
+  g.fillStyle = sk; rr(g, x, y, 160, 140, 8); g.fill();
+  if (noite) {
+    g.fillStyle = '#fff6c9'; g.beginPath(); g.arc(x + 110, y + 42, 20, 0, 7); g.fill();
+    g.fillStyle = '#3b4f9a'; g.beginPath(); g.arc(x + 120, y + 36, 17, 0, 7); g.fill();
+    g.fillStyle = '#fff'; for (const [a, b] of [[30, 30], [60, 95], [25, 115], [130, 110], [80, 20]]) g.fillRect(x + a, y + b, 3, 3);
+  } else {
+    g.fillStyle = '#fff'; for (const [cx, cy, s] of [[x + 40, y + 40, 1], [x + 115, y + 85, .8]]) { g.beginPath(); g.arc(cx, cy, 14 * s, 0, 7); g.arc(cx + 16 * s, cy - 6 * s, 16 * s, 0, 7); g.arc(cx + 32 * s, cy, 13 * s, 0, 7); g.fill() }
+  }
+  g.fillStyle = '#fff'; g.fillRect(x + 77, y, 6, 140); g.fillRect(x, y + 67, 160, 6);
+}
+function relogio(g, x, y, cor) {
+  g.fillStyle = '#fff'; g.beginPath(); g.arc(x, y, 46, 0, 7); g.fill();
+  g.lineWidth = 8; g.strokeStyle = cor; g.stroke();
+  g.strokeStyle = '#2b1a12'; g.lineWidth = 5; g.lineCap = 'round';
+  g.beginPath(); g.moveTo(x, y); g.lineTo(x, y - 28); g.moveTo(x, y); g.lineTo(x + 20, y + 10); g.stroke();
+}
+function quadroNaParede(g, x, y, w, h, moldura, desenho) {
+  g.fillStyle = moldura; rr(g, x - 8, y - 8, w + 16, h + 16, 6); g.fill();
+  g.fillStyle = '#fffdf6'; g.fillRect(x, y, w, h);
+  g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip(); desenho(); g.restore();
+}
+
+function fundoCozinha() {
+  const [c, g] = novaTela();
+  g.fillStyle = '#ffe07a'; g.fillRect(0, 0, 960, H);
+  for (let y = 0; y < H; y += 40) for (let x = 0; x < 960; x += 40) {
+    g.fillStyle = ((x + y) / 40) % 2 ? '#ffd65a' : '#ffe07a';
+    g.fillRect(x + 2, y + 2, 36, 36);
+  }
+  g.fillStyle = '#e8b93a';
+  for (let y = 0; y < H; y += 40) g.fillRect(0, y, 960, 2);
+  for (let x = 0; x < 960; x += 40) g.fillRect(x, 0, 2, H);
+  janela(g, 60, 120); g.fillStyle = '#ff6b4a'; g.fillRect(44, 102, 192, 16);
+  // prateleira com potes
+  const prat = (x, y) => {
+    g.fillStyle = '#8a5a35'; g.fillRect(x, y, 200, 12); g.fillStyle = '#6d4426'; g.fillRect(x + 20, y + 12, 8, 20); g.fillRect(x + 172, y + 12, 8, 20);
+    ['#e94f37', '#3fa34d', '#2e86de', '#f39c12'].forEach((cor, i) => { const px = x + 14 + i * 46, h = 40 + (i % 2) * 14; g.fillStyle = '#ffffffcc'; rr(g, px, y - h, 34, h, 6); g.fill(); g.fillStyle = cor; rr(g, px + 3, y - h * .6, 28, h * .6 - 3, 4); g.fill(); g.fillRect(px - 2, y - h - 8, 38, 9) });
+  };
+  prat(420, 260); prat(700, 470);
+  relogio(g, 600, 120, '#e94f37');
+  // panelas penduradas
+  for (const [x, y, cor] of [[860, 150, '#2b1a12'], [300, 500, '#e94f37']]) {
+    g.strokeStyle = '#8a5a35'; g.lineWidth = 3; g.beginPath(); g.moveTo(x, y - 60); g.lineTo(x, y - 30); g.stroke();
+    g.fillStyle = cor; g.beginPath(); g.arc(x, y, 34, 0, 7); g.fill(); g.fillRect(x - 5, y - 70, 10, 40);
+    g.fillStyle = '#ffffff33'; g.beginPath(); g.arc(x - 10, y - 10, 12, 0, 7); g.fill();
+  }
+  return c;
+}
+
+function fundoSala() {
+  const [c, g] = novaTela();
+  // papel de parede verde com listras e lambri de madeira embaixo
+  g.fillStyle = '#7fcbb4'; g.fillRect(0, 0, 960, H);
+  g.fillStyle = '#74c0a9'; for (let x = 0; x < 960; x += 48) g.fillRect(x, 0, 24, H);
+  g.fillStyle = '#b5753f'; g.fillRect(0, 470, 960, H - 470);
+  g.fillStyle = '#a8693a'; for (let x = 0; x < 960; x += 80) g.fillRect(x, 470, 4, H - 470);
+  g.fillStyle = '#8a5a35'; g.fillRect(0, 462, 960, 12);
+  // janela com cortina
+  janela(g, 80, 110);
+  g.fillStyle = '#e94f37'; g.fillRect(50, 90, 220, 12);
+  for (const x of [50, 220]) { g.fillStyle = '#ff7a59'; rr(g, x, 98, 50, 200, 10); g.fill(); g.fillStyle = '#e5603f'; for (let k = 0; k < 3; k++) g.fillRect(x + 10 + k * 14, 100, 4, 196) }
+  // quadros
+  quadroNaParede(g, 400, 130, 120, 90, '#2b1a12', () => { g.fillStyle = '#ffd23f'; g.beginPath(); g.arc(490, 160, 16, 0, 7); g.fill(); g.fillStyle = '#2e86de'; g.beginPath(); g.moveTo(400, 220); g.lineTo(450, 165); g.lineTo(500, 220); g.fill(); g.fillStyle = '#16a085'; g.beginPath(); g.moveTo(450, 220); g.lineTo(490, 185); g.lineTo(530, 220); g.fill() });
+  quadroNaParede(g, 570, 160, 70, 70, '#d4a017', () => { g.fillStyle = '#e94f37'; g.beginPath(); g.arc(605, 195, 22, 0, 7); g.fill() });
+  quadroNaParede(g, 760, 120, 90, 120, '#2b1a12', () => { g.fillStyle = '#2e86de'; g.fillRect(760, 120, 45, 120); g.fillStyle = '#ffd23f'; g.fillRect(805, 180, 45, 60) });
+  relogio(g, 690, 330, '#2b1a12');
+  // prateleira com plantinhas
+  g.fillStyle = '#8a5a35'; g.fillRect(380, 330, 180, 12);
+  for (const x of [400, 460, 520]) { g.fillStyle = '#c2552b'; rr(g, x, 300, 30, 30, 4); g.fill(); g.fillStyle = '#3fb950'; g.beginPath(); g.arc(x + 15, 294, 16, 0, 7); g.fill() }
+  return c;
+}
+
+function fundoQuarto() {
+  const [c, g] = novaTela();
+  // parede azul com estrelinhas
+  g.fillStyle = '#8fb3ea'; g.fillRect(0, 0, 960, H);
+  g.fillStyle = '#a7c4f0';
+  for (let y = 30; y < H; y += 80) for (let x = (y / 80 % 2) * 40 + 20; x < 960; x += 80) {
+    g.beginPath(); for (let k = 0; k < 10; k++) { const r = k % 2 ? 4 : 10, a = k * Math.PI / 5 - Math.PI / 2; g.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r) } g.fill();
+  }
+  janela(g, 620, 110, true);
+  g.fillStyle = '#ffd23f'; g.fillRect(590, 90, 220, 12);
+  // varal de luzinhas
+  g.strokeStyle = '#2b1a12'; g.lineWidth = 2; g.beginPath(); g.moveTo(0, 60);
+  for (let x = 0; x <= 960; x += 60) g.quadraticCurveTo(x + 30, 85, x + 60, 60);
+  g.stroke();
+  ['#ffd23f', '#ff6b8b', '#5ce1e6', '#9be15d'].forEach((cor, i) => { for (let x = 30 + i * 60; x < 960; x += 240) { g.fillStyle = cor; g.beginPath(); g.ellipse(x, 80, 6, 9, 0, 0, 7); g.fill() } });
+  // pôster e estante
+  quadroNaParede(g, 120, 150, 110, 150, '#fff', () => { g.fillStyle = '#ff6b8b'; g.fillRect(120, 150, 110, 150); g.fillStyle = '#ffd23f'; g.beginPath(); g.arc(175, 215, 34, 0, 7); g.fill(); g.fillStyle = '#2b1a12'; g.fillRect(140, 270, 70, 8) });
+  g.fillStyle = '#fff'; g.fillRect(320, 360, 200, 12);
+  ['#e74c3c', '#2e86de', '#ffd23f', '#16a085', '#e67e22'].forEach((cor, i) => { g.fillStyle = cor; g.fillRect(332 + i * 18, 320 - (i % 2) * 8, 14, 40 + (i % 2) * 8) });
+  g.fillStyle = '#ffd23f'; g.beginPath(); g.arc(470, 340, 18, 0, 7); g.fill();
+  return c;
+}
+
+function fundoBanheiro() {
+  const [c, g] = novaTela();
+  // azulejos pequenos azul-claros
+  g.fillStyle = '#a8dbe6'; g.fillRect(0, 0, 960, H);
+  g.fillStyle = '#c6ecf3'; for (let y = 0; y < H; y += 24) for (let x = 0; x < 960; x += 24) g.fillRect(x + 2, y + 2, 20, 20);
+  g.fillStyle = '#2e86de'; g.fillRect(0, 440, 960, 10);
+  // espelho redondo
+  g.fillStyle = '#d4a017'; g.beginPath(); g.ellipse(200, 220, 78, 96, 0, 0, 7); g.fill();
+  const esp = g.createLinearGradient(130, 130, 270, 310); esp.addColorStop(0, '#e6f7ff'); esp.addColorStop(1, '#a6d6ec');
+  g.fillStyle = esp; g.beginPath(); g.ellipse(200, 220, 66, 84, 0, 0, 7); g.fill();
+  g.fillStyle = '#ffffff90'; g.beginPath(); g.ellipse(175, 185, 10, 34, -.4, 0, 7); g.fill();
+  // toalhas penduradas
+  g.fillStyle = '#9aa5a5'; g.fillRect(440, 180, 200, 8);
+  [['#ff6b8b', 460], ['#ffd23f', 550]].forEach(([cor, x]) => { g.fillStyle = cor; rr(g, x, 184, 70, 130, 8); g.fill(); g.fillStyle = '#ffffff50'; g.fillRect(x, 290, 70, 8) });
+  // janelinha fosca
+  g.fillStyle = '#fff'; rr(g, 740, 110, 130, 110, 10); g.fill();
+  g.fillStyle = '#e3f4f8'; rr(g, 750, 120, 110, 90, 6); g.fill();
+  // prateleira com patinho e frascos
+  g.fillStyle = '#fff'; g.fillRect(700, 330, 190, 10);
+  g.fillStyle = '#ffd23f'; g.beginPath(); g.arc(730, 312, 14, 0, 7); g.arc(744, 298, 10, 0, 7); g.fill();
+  g.fillStyle = '#e67e22'; g.fillRect(752, 296, 9, 5);
+  for (const [x, cor] of [[780, '#2e86de'], [820, '#16a085'], [856, '#ff6b8b']]) { g.fillStyle = cor; rr(g, x, 286, 24, 44, 6); g.fill(); g.fillStyle = '#fff'; g.fillRect(x + 8, 278, 8, 10) }
+  return c;
+}
+function rr(g, x, y, w, h, r) { g.beginPath(); g.roundRect ? g.roundRect(x, y, w, h, r) : g.rect(x, y, w, h) }
+
+// ---------- estado do jogo ----------
+let modo = 'inicio', mosca, moveis, pratos, efeitos, vel, distProx, nPratos, distancia, metrosMostrados, fundoX, t = 0, morreuEm = 0, tremor = 0;
+// rastro: os pontos por onde a mosca passou. Como a casa anda para a esquerda,
+// cada ponto também anda para a esquerda, e a linha fica desenhada atrás da mosca.
+let rastro = [];
+let nRabiscos = 0, nCriados = 0;  // desenhos especiais pegos e móveis criados na partida
+// cômodo atual, o anterior (para a transição), quanto do fundo novo já apareceu, aviso na tela, móveis criados
+let comodo = 0, comodoAntes = 0, mistura = 1, aviso = null, ultimoCima, ultimoBaixo;
+// ===== REGRAS DE PONTUAÇÃO E DIFICULDADE =====
+// Igual ao jogo do dinossauro do Google: o placar conta a distância voada.
+// 50 pixels andados = 1 metro. Antes eram 20: agora o placar sobe 2,5x mais devagar
+// e os cômodos duram 2,5x mais, então os pratos pesam mais na pontuação.
+const PX_POR_METRO = 50;
+const PONTOS_PRATO = 10;        // cada prato soma 10 pontos (1 metro = 1 ponto)
+const PONTOS_RABISCO = 67;      // o desenho especial vale 67 pontos
+const CHANCE_RABISCO = .07;     // 7% das comidas viram o desenho especial (mais ou menos 1 a cada 14)
+const MOVEL_VERDE_A_CADA = 30;  // a cada 30 móveis, um vem com o contorno verde do desenho
+const METROS_POR_COMODO = 200;  // a cada 200 m a mosca entra no próximo cômodo
+const VEL_INICIAL = 170, VEL_MAXIMA = 380; // pixels por segundo
+const COMIDAS = ['macarrao', 'pizza', 'bolo', 'burger', 'salada'];
+
+function zera() {
+  mosca = { x: 140, y: H / 2 - 40, vy: 0, r: 17, asa: 0 };
+  moveis = []; pratos = []; efeitos = []; rastro = [];
+  vel = VEL_INICIAL; distProx = 140; nPratos = 0; nRabiscos = 0; nCriados = 0; distancia = 0; metrosMostrados = 0; fundoX = 0;
+  comodo = comodoAntes = 0; mistura = 1; aviso = null; ultimoCima = ultimoBaixo = undefined;
+  atualizaPlacar();
+}
+function metros() { return Math.floor(distancia / PX_POR_METRO) }
+function pontos() { return metros() + nPratos * PONTOS_PRATO + nRabiscos * PONTOS_RABISCO }
+function atualizaPlacar() {
+  $('sPratos').textContent = nPratos;
+  $('sMetros').textContent = metros() + ' m';
+  $('sPontos').textContent = pontos();
+  $('sRecorde').textContent = recorde;
+}
+zera();
+
+// ===== CATÁLOGO DE MÓVEIS =====
+// Para criar um móvel novo, basta adicionar uma linha aqui e escrever a função que desenha.
+//   w:    faixa de largura [mínima, máxima] — o tamanho é sorteado dentro dela
+//   max:  altura máxima em que ele faz sentido (ex.: uma cama de 400px ficaria estranha)
+//   min:  altura mínima (ex.: guarda-roupa baixinho não parece guarda-roupa)
+//   peso: chance de aparecer (maior = mais comum)
+//   caixas: os retângulos de colisão [x, y, largura, altura]; um móvel pode ter vários
+// Móveis de CIMA recebem (x, w, yb): yb é onde o móvel termina embaixo.
+const DE_CIMA = {
+  armario:    { w: [90, 150],  peso: 3, des: (x, w, yb) => armario(x, yb, w),        caixas: (x, w, yb) => [[x, -50, w, yb + 50]] },
+  luminaria:  { w: [76, 100],  peso: 2, des: (x, w, yb) => luminaria(x + w / 2, yb, w), caixas: (x, w, yb) => [[x + w / 2 - 4, -50, 8, yb], [x + 8, yb - 50, w - 16, 46]] },
+  tv:         { w: [115, 160], peso: 2, des: (x, w, yb) => tvPendurada(x + w / 2, yb, w), caixas: (x, w, yb) => [[x + w / 2 - 6, -50, 12, yb - 30], [x, yb - 82, w, 82]] },
+  ventilador: { w: [120, 170], peso: 2, des: ventilador, caixas: (x, w, yb) => [[x + w / 2 - 5, -50, 10, yb], [x, yb - 28, w, 18]] },
+  lustre:     { w: [90, 130],  peso: 2, des: lustre,     caixas: (x, w, yb) => [[x + w / 2 - 3, -50, 6, yb], [x + 4, yb - 56, w - 8, 52]] },
+  vaso:       { w: [64, 86],   peso: 2, des: vasoPendurado, caixas: (x, w, yb) => [[x + w / 2 - 5, -50, 10, yb], [x, yb - 84, w, 84]] },
+  chuveiro:   { w: [80, 110],  peso: 3, des: chuveiro, caixas: (x, w, yb) => [[x + w * .2 - 5, -50, 10, yb - 20], [x + w * .1, yb - 34, w * .8, 30]] },
+  armarioBan: { w: [90, 130],  peso: 3, des: (x, w, yb) => armario(x, yb, w, true), caixas: (x, w, yb) => [[x, -50, w, yb + 50]] },
+};
+// Móveis de BAIXO recebem (x, y, w, h, p): y é o topo do móvel, h a altura até o chão.
+const DE_BAIXO = {
+  geladeira:   { w: [80, 108],  peso: 2,   des: geladeira, caixas: (x, y, w, h) => [[x, y, w, h]] },
+  estante:     { w: [105, 150], peso: 2,   des: (x, y, w, h, p) => estante(x, y, w, h, p.semente),  caixas: (x, y, w, h) => [[x + w * .05, y, w * .9, 76], [x, y + 76, w, h - 76]] },
+  sofa:        { w: [150, 200], peso: 2,   max: 200, des: (x, y, w, h, p) => sofa(x, y, w, h, p.cor), caixas: (x, y, w, h) => [[x + w * .12, y, w * .76, h * .35], [x, y + h * .3, w, h * .7]] },
+  cama:        { w: [175, 225], peso: 2.5, max: 190, des: cama, caixas: (x, y, w, h) => [[x, y, w * .12, h], [x, y + h * .36, w, h * .64]] },
+  guardaRoupa: { w: [105, 145], peso: 2,   min: 210, des: guardaRoupa, caixas: (x, y, w, h) => [[x, y, w, h]] },
+  fogao:       { w: [86, 106],  peso: 2,   max: 220, des: fogao, caixas: (x, y, w, h) => [[x + w * .18, y, w * .5, 32], [x, y + 30, w, h - 30]] },
+  maquina:     { w: [84, 100],  peso: 2,   max: 190, des: maquinaLavar, caixas: (x, y, w, h) => [[x, y, w, h]] },
+  planta:      { w: [70, 96],   peso: 1.5, des: planta, caixas: (x, y, w, h) => [[x, y, w, w * .85], [x + w / 2 - 6, y, 12, h], [x + w * .12, y + h - 78, w * .76, 78]] },
+  comoda:      { w: [100, 140], peso: 2,   max: 250, des: comoda, caixas: (x, y, w, h) => [[x + w * .3, y, w * .4, 56], [x, y + 54, w, h - 54]] },
+  privada:     { w: [74, 92],   peso: 2.5, max: 170, des: privada, caixas: (x, y, w, h) => [[x, y, w * .4, h], [x, y + h * .42, w, h * .58]] },
+  banheira:    { w: [175, 225], peso: 2.5, max: 180, des: banheira, caixas: (x, y, w, h) => [[x + w * .15, y, w * .7, h * .3], [x, y + h * .25, w, h * .75]] },
+  pia:         { w: [84, 112],  peso: 2,   des: pia, caixas: (x, y, w, h) => [[x, y + 8, w, h - 8]] },
+};
+const CORES = ['#2e86de', '#16a085', '#e67e22', '#c0392b'];
+const rnd = (a, b) => a + Math.random() * (b - a);
+
+// ===== CÔMODOS (as fases) =====
+// A mosca atravessa a casa: cada cômodo dura METROS_POR_COMODO metros e tem os seus próprios
+// móveis e o seu fundo. Depois do banheiro, ela volta para a cozinha (volta 2, 3...).
+const COMODOS = [
+  { nome: 'Cozinha',  fundo: fundoCozinha(),  chao: ['#b97a45', '#d9995c', '#9e6536'], cima: ['armario', 'luminaria', 'vaso'],         baixo: ['geladeira', 'fogao', 'maquina', 'planta'] },
+  { nome: 'Sala',     fundo: fundoSala(),     chao: ['#8a5a35', '#a8693a', '#6d4426'], cima: ['tv', 'lustre', 'ventilador', 'luminaria'], baixo: ['sofa', 'estante', 'planta'] },
+  { nome: 'Quarto',   fundo: fundoQuarto(),   chao: ['#d9776f', '#e8968e', '#c4625b'], cima: ['ventilador', 'luminaria', 'vaso'],        baixo: ['cama', 'guardaRoupa', 'comoda', 'estante'] },
+  { nome: 'Banheiro', fundo: fundoBanheiro(), chao: ['#f2f2f2', '#ffffff', '#2e86de'], cima: ['chuveiro', 'armarioBan', 'luminaria'],   baixo: ['privada', 'banheira', 'pia', 'planta'] },
+];
+
+// Sorteia um móvel da lista do cômodo que caiba na altura h, sem repetir o anterior.
+function escolhe(catalogo, lista, h, anterior) {
+  const cabe = k => { const d = catalogo[k]; return (!d.max || h <= d.max) && (!d.min || h >= d.min) };
+  let ops = lista.filter(k => k !== anterior && cabe(k));
+  if (!ops.length) ops = lista.filter(cabe);          // se só sobrou o repetido, aceita repetir
+  let r = Math.random() * ops.reduce((s, k) => s + catalogo[k].peso, 0);
+  for (const k of ops) if ((r -= catalogo[k].peso) < 0) return k;
+  return ops[0];
+}
+
+// Troca o cômodo: o fundo novo aparece por cima do antigo aos poucos (mistura de 0 a 1)
+// e um aviso grande com o nome do cômodo aparece na tela.
+function trocaComodo(i) {
+  if (i === comodo) return;
+  comodoAntes = comodo; comodo = i; mistura = 0;
+  const volta = Math.floor(metros() / (METROS_POR_COMODO * COMODOS.length)) + 1;
+  aviso = { texto: COMODOS[i].nome, sub: volta > 1 ? `volta ${volta}` : `cômodo ${i + 1} de ${COMODOS.length}`, t: 0 };
+  bip(523, 523, .12, 'triangle', .05); setTimeout(() => bip(784, 784, .18, 'triangle', .05), 120);
+}
+
+
+function novoMovel() {
+  const sala = COMODOS[comodo];
+  // o buraco entre os móveis vai fechando com a distância: 220px no começo, 160px a partir de 1000 m
+  const vao = Math.max(160, 220 - metros() * .06);
+  const meio = 120 + vao / 2 + Math.random() * (CHAO - 240 - vao);
+  const hCima = meio - vao / 2, hBaixo = CHAO - (meio + vao / 2);
+  const tCima = ultimoCima = escolhe(DE_CIMA, sala.cima, hCima, ultimoCima);
+  const tBaixo = ultimoBaixo = escolhe(DE_BAIXO, sala.baixo, hBaixo, ultimoBaixo);
+  const cima = { tipo: tCima, w: rnd(...DE_CIMA[tCima].w) };
+  const baixo = { tipo: tBaixo, w: rnd(...DE_BAIXO[tBaixo].w) };
+  const w = Math.max(cima.w, baixo.w), cx = W + 20 + w / 2;
+  nCriados++;
+  const verde = nCriados % MOVEL_VERDE_A_CADA === 0;
+  moveis.push({ cx, meio, vao, w, cima, baixo, passou: false, verde, cor: CORES[Math.random() * 4 | 0], semente: Math.random() * 1000 });
+  if (Math.random() < .75) pratos.push({ x: cx, y: meio, tipo: sorteiaItem(), pega: false, fase: Math.random() * 6 });
+  if (Math.random() < .45) {
+    const y = Math.max(110, Math.min(CHAO - 60, meio + (Math.random() - .5) * 240));
+    pratos.push({ x: cx + w / 2 + 95, y, tipo: sorteiaItem(), pega: false, fase: Math.random() * 6 });
+  }
+  return w;
+}
+
+// As "caixas" de colisão de cada móvel: [x, y, largura, altura].
+// Um móvel pode ter várias (ex.: a TV pendurada = haste fina + tela).
+function caixas(p) {
+  const topo = p.meio - p.vao / 2, base = p.meio + p.vao / 2, cw = p.cima.w, bw = p.baixo.w;
+  return [...DE_CIMA[p.cima.tipo].caixas(p.cx - cw / 2, cw, topo),
+          ...DE_BAIXO[p.baixo.tipo].caixas(p.cx - bw / 2, base, bw, CHAO - base)];
+}
+const pick = () => COMIDAS[Math.random() * COMIDAS.length | 0];
+// de vez em quando, no lugar de uma comida, vem o desenho especial
+const sorteiaItem = () => Math.random() < CHANCE_RABISCO ? 'rabisco' : pick();
+
+// ---------- som (bipes simples) ----------
+let audio;
+function bip(f1, f2, dur, tipo = 'square', vol = .05) {
+  if (!somLigado) return;
+  try {
+    audio ??= new (window.AudioContext || window.webkitAudioContext)();
+    const o = audio.createOscillator(), g = audio.createGain(), n = audio.currentTime;
+    o.type = tipo; o.frequency.setValueAtTime(f1, n); o.frequency.exponentialRampToValueAtTime(f2, n + dur);
+    g.gain.setValueAtTime(vol, n); g.gain.exponentialRampToValueAtTime(.0001, n + dur);
+    o.connect(g).connect(audio.destination); o.start(n); o.stop(n + dur);
+  } catch (e) {}
+}
+
+// ---------- controles ----------
+function bate() {
+  if (modo === 'inicio') comeca();
+  if (modo !== 'jogando') return;
+  mosca.vy = -430;
+  bip(500, 260, .09, 'triangle', .04);
+}
+function comeca() {
+  zera(); modo = 'jogando'; tocaMusica();
+  aviso = { texto: COMODOS[0].nome, sub: `cômodo 1 de ${COMODOS.length}`, t: 0 };
+  $('ovStart').hidden = true; $('ovOver').hidden = true;
+}
+function morre() {
+  if (modo !== 'jogando') return;
+  modo = 'fim'; morreuEm = performance.now(); tremor = reduz ? 0 : 12;
+  bip(300, 60, .4, 'sawtooth', .06);
+  const p = pontos(), novo = p > recorde;
+  if (novo) { recorde = p; salvaRecorde() }
+  atualizaPlacar();
+  $('oResumo').textContent = `${p} pontos`;
+  $('oDetalhe').textContent = `${metros()} m voados · ${nPratos} ${nPratos === 1 ? 'prato' : 'pratos'}` + (nRabiscos ? ` · ${nRabiscos} ${nRabiscos === 1 ? 'desenho especial' : 'desenhos especiais'}` : '');
+  $('oRecorde').textContent = novo && p > 0 ? 'Novo recorde!' : `Recorde: ${recorde} pontos`;
+  const voltas = Math.floor(metros() / (METROS_POR_COMODO * COMODOS.length));
+  $('oComodo').textContent = `Caiu ${['na cozinha', 'na sala', 'no quarto', 'no banheiro'][comodo]}` + (voltas ? ` (volta ${voltas + 1})` : '');
+  enviaPontos(p);
+  setTimeout(() => { $('ovOver').hidden = false; $('bAgain').focus({ preventScroll: true }) }, 550);
+}
+cv.addEventListener('pointerdown', e => { e.preventDefault(); bate() });
+$('bStart').addEventListener('click', comeca);
+$('bAgain').addEventListener('click', comeca);
+addEventListener('keydown', e => {
+  if (e.code !== 'Space' && e.code !== 'ArrowUp' && e.code !== 'KeyW') return;
+  if (e.target.closest?.('input')) return;   // digitando o apelido: deixa o espaço virar espaço
+  e.preventDefault();
+  if (modo === 'fim') { if (performance.now() - morreuEm > 600) comeca(); return }
+  bate();
+});
+
+// ---------- física ----------
+function atualiza(dt) {
+  t += dt;
+  mosca.asa += dt * (modo === 'fim' ? 0 : 38);
+  // transição de cômodo: o fundo novo leva 1,5 s para aparecer; o aviso dura 2,4 s
+  if (mistura < 1) mistura = Math.min(1, mistura + dt / 1.5);
+  if (aviso && (aviso.t += dt) > 2.4) aviso = null;
+  if (modo === 'inicio') { mosca.y = H / 2 - 40 + Math.sin(t * 3) * 14; fundoX += 20 * dt; andaRastro(150 * dt); return }
+  if (modo === 'fim') {
+    if (mosca.y < CHAO - mosca.r) { mosca.vy += 1600 * dt; mosca.y = Math.min(CHAO - mosca.r, mosca.y + mosca.vy * dt) }
+    tremor = Math.max(0, tremor - dt * 40);
+    efeitos.forEach(f => f.t += dt); efeitos = efeitos.filter(f => f.t < f.dur);
+    return;
+  }
+  // quanto mais longe, mais rápido: +0,12 px/s a cada metro, até a velocidade máxima (~1750 m, volta 3)
+  vel = Math.min(VEL_MAXIMA, VEL_INICIAL + metros() * .12);
+  mosca.vy = Math.min(mosca.vy + 1500 * dt, 620);
+  mosca.y += mosca.vy * dt;
+  if (mosca.y < mosca.r) { mosca.y = mosca.r; mosca.vy = 0 }
+  if (mosca.y > CHAO - mosca.r) { mosca.y = CHAO - mosca.r; morre() }
+
+  const dx = vel * dt;
+  fundoX += dx * .25; distancia += dx;
+  andaRastro(dx);
+  if (metros() !== metrosMostrados) { metrosMostrados = metros(); atualizaPlacar() }
+  trocaComodo(Math.floor(metros() / METROS_POR_COMODO) % COMODOS.length);
+  distProx -= dx;
+  // o espaço até o próximo móvel depende da largura deste (móvel largo = mais espaço)
+  if (distProx <= 0) distProx = novoMovel() + rnd(170, 240);
+
+  for (const p of moveis) {
+    p.cx -= dx;
+    if (caixas(p).some(c => bateRet(...c))) morre();
+  }
+  moveis = moveis.filter(p => p.cx + p.w / 2 > -40);
+
+  for (const c of pratos) {
+    c.x -= dx;
+    if (!c.pega && Math.hypot(c.x - mosca.x, c.y + Math.sin(t * 3 + c.fase) * 6 - mosca.y) < mosca.r + 28) {
+      c.pega = true;
+      if (c.tipo === 'rabisco') {
+        // desenho especial: 67 pontos, mais faíscas (amarelas e verdes) e um som mais comprido
+        nRabiscos++; atualizaPlacar();
+        efeitos.push({ x: c.x, y: c.y, t: 0, dur: 1.2, txt: '+' + PONTOS_RABISCO, grande: true });
+        for (let i = 0; i < 24; i++) efeitos.push({ x: c.x, y: c.y, t: 0, dur: .8, cor: i % 2 ? '#2ef59a' : '#ffd23f', vx: Math.cos(i / 24 * 6.28) * (180 + i % 3 * 60), vy: Math.sin(i / 24 * 6.28) * (180 + i % 3 * 60) });
+        [660, 880, 1100, 1320].forEach((f, i) => setTimeout(() => bip(f, f * 1.5, .12, 'square', .045), i * 70));
+      } else {
+        nPratos++; atualizaPlacar();
+        efeitos.push({ x: c.x, y: c.y, t: 0, dur: .8, txt: '+' + PONTOS_PRATO });
+        for (let i = 0; i < 10; i++) efeitos.push({ x: c.x, y: c.y, t: 0, dur: .5, vx: Math.cos(i / 10 * 6.28) * 160, vy: Math.sin(i / 10 * 6.28) * 160 });
+        bip(880, 1760, .12, 'square', .04); setTimeout(() => bip(1320, 2400, .1, 'square', .03), 70);
+      }
+    }
+  }
+  pratos = pratos.filter(c => c.x > -60 && !c.pega);
+  efeitos.forEach(f => f.t += dt); efeitos = efeitos.filter(f => f.t < f.dur);
+}
+function bateRet(x, y, w, h) {
+  const cx = Math.max(x, Math.min(mosca.x, x + w)), cy = Math.max(y, Math.min(mosca.y, y + h));
+  return Math.hypot(mosca.x - cx, mosca.y - cy) < mosca.r - 3;
+}
+
+// Empurra o rastro para a esquerda (junto com a casa) e acrescenta a posição atual do rabinho da mosca.
+function andaRastro(dx) {
+  for (const r of rastro) r.x -= dx;
+  rastro.push({ x: mosca.x - 16, y: mosca.y + 3 });
+  while (rastro.length && rastro[0].x < -10) rastro.shift();
+}
+// A linha: um contorno escuro por baixo (para aparecer até no azulejo amarelo da cozinha)
+// e a linha amarela por cima. Ela vai ficando mais fina e transparente na ponta.
+function desenhaRastro() {
+  const n = rastro.length;
+  if (n < 2) return;
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  for (const [cor, larg] of [['#2b1a12', 11], ['#ffd23f', 6]]) {
+    ctx.strokeStyle = cor;
+    for (let i = 1; i < n; i++) {
+      const k = i / n;                       // 0 = ponta velha, 1 = perto da mosca
+      ctx.globalAlpha = (cor === '#2b1a12' ? .6 : 1) * k;
+      ctx.lineWidth = larg * (.35 + .65 * k);
+      ctx.beginPath(); ctx.moveTo(rastro[i - 1].x, rastro[i - 1].y); ctx.lineTo(rastro[i].x, rastro[i].y); ctx.stroke();
+    }
+  }
+  ctx.globalAlpha = 1;
+}
+
+// ---------- desenho ----------
+function desenhaMovel(p) {
+  const topo = p.meio - p.vao / 2, base = p.meio + p.vao / 2, hb = CHAO - base;
+  const cw = p.cima.w, bw = p.baixo.w;
+  // cada móvel do catálogo sabe se desenhar sozinho
+  DE_CIMA[p.cima.tipo].des(p.cx - cw / 2, cw, topo, p);
+  DE_BAIXO[p.baixo.tipo].des(p.cx - bw / 2, base, bw, hb, p);
+  if (p.verde) contornoVerde(p);
+}
+
+// Contorno verde "desenhado à mão", igual aos traços verdes do desenho especial.
+// Ele passa em volta da peça de cima e da peça de baixo do móvel.
+function contornoVerde(p) {
+  const topo = p.meio - p.vao / 2, base = p.meio + p.vao / 2, cw = p.cima.w, bw = p.baixo.w;
+  const grupos = [DE_CIMA[p.cima.tipo].caixas(p.cx - cw / 2, cw, topo), DE_BAIXO[p.baixo.tipo].caixas(p.cx - bw / 2, base, bw, CHAO - base)];
+  ctx.save();
+  ctx.strokeStyle = '#2ef59a'; ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+  ctx.shadowColor = '#2ef59a'; ctx.shadowBlur = 14;
+  ctx.lineWidth = 5 + Math.sin(t * 6) * 1;
+  grupos.forEach((cx, g) => {
+    // a caixa que envolve todas as partes da peça, com 10px de folga
+    const x0 = Math.min(...cx.map(c => c[0])) - 10, x1 = Math.max(...cx.map(c => c[0] + c[2])) + 10;
+    const y0 = Math.max(-20, Math.min(...cx.map(c => c[1])) - 10), y1 = Math.min(CHAO + 4, Math.max(...cx.map(c => c[1] + c[3])) + 10);
+    // pontos em volta da caixa, cada um tremido um pouquinho (sempre do mesmo jeito)
+    const pts = [], passo = 18, tremor = i => (fixo(p.semente + g * 100 + i) - .5) * 6;
+    let i = 0;
+    for (let x = x0; x < x1; x += passo) pts.push([x, y0 + tremor(i++)]);
+    for (let y = y0; y < y1; y += passo) pts.push([x1 + tremor(i++), y]);
+    for (let x = x1; x > x0; x -= passo) pts.push([x, y1 + tremor(i++)]);
+    for (let y = y1; y > y0; y -= passo) pts.push([x0 + tremor(i++), y]);
+    ctx.beginPath(); pts.forEach(([x, y], k) => k ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); ctx.closePath(); ctx.stroke();
+  });
+  ctx.restore();
+}
+// número "aleatório" fixo por semente, para os livros não piscarem a cada quadro
+const fixo = n => { const s = Math.sin(n) * 43758.5453; return s - Math.floor(s) };
+// mesma forma pintada de novo com uma camada escura = versão mais escura da cor
+function sombra(x, y, w, h, r, a = '#00000026') { ctx.fillStyle = a; rr(ctx, x, y, w, h, r); ctx.fill() }
+
+function tela(x, y, w, h) {
+  const g = ctx.createLinearGradient(x, y, x + w, y + h);
+  g.addColorStop(0, '#46b3ff'); g.addColorStop(1, '#1f5fb8');
+  ctx.fillStyle = g; rr(ctx, x, y, w, h, 4); ctx.fill();
+  // um morrinho verde e um sol: "programa" passando na TV
+  ctx.save(); ctx.beginPath(); ctx.rect(x, y, w, h); ctx.clip();
+  ctx.fillStyle = '#5cc85c'; ctx.beginPath(); ctx.ellipse(x + w * .35, y + h, w * .45, h * .45, 0, 0, 7); ctx.fill();
+  ctx.fillStyle = '#ffd23f'; ctx.beginPath(); ctx.arc(x + w * .78, y + h * .3, h * .14, 0, 7); ctx.fill();
+  ctx.fillStyle = '#ffffff30'; ctx.beginPath(); ctx.moveTo(x + w * .1, y); ctx.lineTo(x + w * .35, y); ctx.lineTo(x + w * .15, y + h); ctx.lineTo(x - w * .1, y + h); ctx.fill();
+  ctx.restore();
+}
+
+// banheiro = true deixa o armário branco, com espelho nas portas
+function armario(x, yb, w, banheiro) {
+  const [corpo, porta, miolo, base] = banheiro ? ['#d9e2e4', '#f4f7f7', '#bfe3f0', '#9fb0b3'] : ['#a8693a', '#d29257', '#e3a86f', '#6d4426'];
+  ctx.fillStyle = corpo; ctx.fillRect(x, -10, w, yb);
+  const linhas = Math.max(1, Math.round((yb - 14) / 100)), lh = (yb - 14) / linhas;
+  for (let i = 0; i < linhas; i++) for (let j = 0; j < 2; j++) {
+    const dx = x + 5 + j * (w - 10) / 2, dy = i * lh + 5;
+    ctx.fillStyle = porta; rr(ctx, dx + 2, dy, (w - 10) / 2 - 4, lh - 8, 5); ctx.fill();
+    ctx.fillStyle = miolo; rr(ctx, dx + 8, dy + 6, (w - 10) / 2 - 16, lh - 20, 4); ctx.fill();
+    if (banheiro) { ctx.fillStyle = '#ffffff90'; ctx.fillRect(dx + 14, dy + 12, 4, Math.max(0, lh - 40)) }
+    ctx.fillStyle = '#5a3a1f'; ctx.beginPath(); ctx.arc(j ? dx + 9 : dx + (w - 10) / 2 - 9, dy + lh - 20, 3.5, 0, 7); ctx.fill();
+  }
+  ctx.fillStyle = base; rr(ctx, x - 6, yb - 16, w + 12, 16, 5); ctx.fill();
+  ctx.fillStyle = '#0000001c'; ctx.fillRect(x + w - 8, -10, 8, yb - 6);
+}
+
+function luminaria(cx, yb, w) {
+  // cone de luz (só enfeite, não bate)
+  const luz = ctx.createLinearGradient(0, yb, 0, yb + 170);
+  luz.addColorStop(0, '#fff3b070'); luz.addColorStop(1, '#fff3b000');
+  ctx.fillStyle = luz; ctx.beginPath(); ctx.moveTo(cx - w / 2 + 6, yb - 6); ctx.lineTo(cx + w / 2 - 6, yb - 6); ctx.lineTo(cx + w, yb + 170); ctx.lineTo(cx - w, yb + 170); ctx.fill();
+  ctx.fillStyle = '#3a2a20'; ctx.fillRect(cx - 2, -10, 4, yb - 40);
+  ctx.fillStyle = '#16a085'; ctx.beginPath();
+  ctx.moveTo(cx - 16, yb - 52); ctx.lineTo(cx + 16, yb - 52); ctx.lineTo(cx + w / 2, yb - 8); ctx.lineTo(cx - w / 2, yb - 8); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#0e7a64'; rr(ctx, cx - w / 2 - 2, yb - 12, w + 4, 8, 4); ctx.fill();
+  ctx.fillStyle = '#ffffff40'; ctx.beginPath(); ctx.moveTo(cx - 10, yb - 48); ctx.lineTo(cx - 4, yb - 48); ctx.lineTo(cx - w / 2 + 14, yb - 14); ctx.lineTo(cx - w / 2 + 6, yb - 14); ctx.fill();
+  ctx.fillStyle = '#fff3b0'; ctx.beginPath(); ctx.arc(cx, yb - 4, 9, 0, 7); ctx.fill();
+}
+
+function tvPendurada(cx, yb, w) {
+  ctx.fillStyle = '#4a4a4a'; ctx.fillRect(cx - 5, -10, 10, yb - 70);
+  ctx.fillStyle = '#333'; rr(ctx, cx - 18, yb - 90, 36, 12, 4); ctx.fill();
+  ctx.fillStyle = '#1b1b1b'; rr(ctx, cx - w / 2, yb - 82, w, 78, 8); ctx.fill();
+  tela(cx - w / 2 + 6, yb - 76, w - 12, 64);
+  ctx.fillStyle = '#e74c3c'; ctx.beginPath(); ctx.arc(cx + w / 2 - 10, yb - 8, 2, 0, 7); ctx.fill();
+}
+
+function geladeira(x, y, w, h) {
+  const corpo = h - 8, porta = Math.min(corpo * .36, 120);
+  ctx.fillStyle = '#eef3f3'; rr(ctx, x, y, w, corpo, 12); ctx.fill();
+  ctx.fillStyle = '#d3dddd'; rr(ctx, x + w - 12, y + 4, 8, corpo - 8, 4); ctx.fill();
+  ctx.fillStyle = '#b8c4c4'; ctx.fillRect(x + 3, y + porta, w - 6, 3);
+  ctx.fillStyle = '#8f9c9c';
+  rr(ctx, x + 9, y + porta - 46, 6, 36, 3); ctx.fill();
+  rr(ctx, x + 9, y + porta + 14, 6, Math.min(80, corpo - porta - 30), 3); ctx.fill();
+  // ímãs de geladeira
+  for (const [mx, my, c] of [[.55, .18, '#e74c3c'], [.7, .5, '#ffd23f'], [.45, .62, '#2e86de']]) {
+    if (y + corpo * my > y + corpo - 14) continue;
+    ctx.fillStyle = c; ctx.beginPath(); ctx.arc(x + w * mx, y + corpo * my, 6, 0, 7); ctx.fill();
+  }
+  ctx.fillStyle = '#ffffff'; ctx.fillRect(x + 22, y + 6, 4, porta - 16);
+  ctx.fillStyle = '#555'; ctx.fillRect(x + 8, y + corpo, 10, 8); ctx.fillRect(x + w - 18, y + corpo, 10, 8);
+}
+
+function estante(x, y, w, h, s) {
+  // TV em cima da estante
+  const tw = w * .9, tx = x + w * .05;
+  ctx.fillStyle = '#1b1b1b'; rr(ctx, tx, y, tw, 64, 7); ctx.fill();
+  tela(tx + 5, y + 5, tw - 10, 52);
+  ctx.fillStyle = '#333'; ctx.fillRect(x + w / 2 - 14, y + 64, 28, 12);
+  // estante de madeira com livros
+  const ey = y + 76, eh = h - 76;
+  ctx.fillStyle = '#8a5a35'; rr(ctx, x, ey, w, eh, 6); ctx.fill();
+  const cores = ['#e74c3c', '#2e86de', '#ffd23f', '#16a085', '#e67e22', '#f5f5f5'];
+  for (let k = 0, yy = ey + 8; yy + 30 < ey + eh - 6; yy += 52, k++) {
+    const nh = Math.min(42, ey + eh - 8 - yy);
+    ctx.fillStyle = '#6d4426'; ctx.fillRect(x + 7, yy, w - 14, nh);
+    for (let bx = x + 10, i = 0; bx < x + w - 20; i++) {
+      const r = fixo(s + k * 31 + i * 7), bw = 7 + r * 7, bh = nh * (.6 + r * .35);
+      ctx.fillStyle = cores[(r * 60 | 0) % cores.length]; ctx.fillRect(bx, yy + nh - bh, bw, bh);
+      bx += bw + 2;
+    }
+  }
+  ctx.fillStyle = '#0000001c'; ctx.fillRect(x + w - 8, ey, 8, eh);
+}
+
+function sofa(x, y, w, h, cor) {
+  const pe = 8, hh = h - pe;
+  ctx.fillStyle = '#5a3a1f'; ctx.fillRect(x + 10, y + hh, 8, pe); ctx.fillRect(x + w - 18, y + hh, 8, pe);
+  // encosto
+  ctx.fillStyle = cor; rr(ctx, x + w * .1, y, w * .8, hh * .65, 14); ctx.fill(); sombra(x + w * .1, y, w * .8, hh * .65, 14);
+  // assento com almofadas
+  ctx.fillStyle = cor; rr(ctx, x + w * .08, y + hh * .48, w * .84, hh * .52, 10); ctx.fill();
+  for (let i = 0; i < 2; i++) { ctx.fillStyle = '#ffffff1f'; rr(ctx, x + w * .12 + i * w * .39, y + hh * .5, w * .37, hh * .2, 8); ctx.fill() }
+  // braços
+  for (const bx of [x, x + w - w * .14]) { ctx.fillStyle = cor; rr(ctx, bx, y + hh * .3, w * .14, hh * .7, 12); ctx.fill(); sombra(bx, y + hh * .3, w * .14, hh * .7, 12, '#00000040') }
+  // almofadinha
+  ctx.save(); ctx.translate(x + w * .26, y + hh * .38); ctx.rotate(-.25);
+  ctx.fillStyle = '#ffd23f'; rr(ctx, -16, -14, 32, 28, 8); ctx.fill(); ctx.restore();
+}
+
+// ----- móveis novos -----
+function cama(x, y, w, h, p) {
+  const pe = 8, hh = h - pe, mad = '#9b6236';
+  ctx.fillStyle = '#5a3a1f'; ctx.fillRect(x + 8, y + hh, 8, pe); ctx.fillRect(x + w - 16, y + hh, 8, pe);
+  // cabeceira (alta, à esquerda) e peseira (baixa, à direita)
+  ctx.fillStyle = mad; rr(ctx, x, y, w * .12, hh, 10); ctx.fill();
+  ctx.fillStyle = '#ffffff22'; rr(ctx, x + 5, y + 8, w * .12 - 10, hh * .4, 6); ctx.fill();
+  ctx.fillStyle = mad; rr(ctx, x + w * .88, y + hh * .36, w * .12, hh * .64, 8); ctx.fill();
+  // estrado, colchão, travesseiro e cobertor
+  ctx.fillStyle = '#7a4a22'; rr(ctx, x + w * .1, y + hh * .7, w * .8, hh * .22, 6); ctx.fill();
+  ctx.fillStyle = '#f7f3ea'; rr(ctx, x + w * .1, y + hh * .48, w * .8, hh * .24, 10); ctx.fill();
+  ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.ellipse(x + w * .22, y + hh * .44, w * .09, hh * .08, -.1, 0, 7); ctx.fill();
+  ctx.fillStyle = p.cor; rr(ctx, x + w * .36, y + hh * .42, w * .55, hh * .34, 10); ctx.fill();
+  ctx.fillStyle = '#ffffff30'; for (let i = 0; i < 3; i++) ctx.fillRect(x + w * (.42 + i * .15), y + hh * .44, 5, hh * .3);
+}
+
+function guardaRoupa(x, y, w, h) {
+  const hh = h - 6;
+  ctx.fillStyle = '#b5753f'; rr(ctx, x - 4, y, w + 8, 14, 5); ctx.fill();
+  ctx.fillStyle = '#c98a4b'; ctx.fillRect(x, y + 12, w, hh - 12);
+  const gav = 44, ph = hh - 12 - gav - 10;
+  // duas portas, a da direita com espelho
+  ctx.fillStyle = '#dba06a'; rr(ctx, x + 6, y + 18, w / 2 - 9, ph, 5); ctx.fill();
+  const esp = ctx.createLinearGradient(x + w / 2, y, x + w, y + ph);
+  esp.addColorStop(0, '#d7f0fb'); esp.addColorStop(1, '#9fcde3');
+  ctx.fillStyle = esp; rr(ctx, x + w / 2 + 3, y + 18, w / 2 - 9, ph, 5); ctx.fill();
+  ctx.fillStyle = '#ffffff70'; ctx.beginPath(); ctx.moveTo(x + w / 2 + 12, y + 30); ctx.lineTo(x + w / 2 + 22, y + 30); ctx.lineTo(x + w / 2 + 8, y + 90); ctx.lineTo(x + w / 2 + 3, y + 90); ctx.fill();
+  ctx.fillStyle = '#5a3a1f'; rr(ctx, x + w / 2 - 9, y + 18 + ph / 2 - 20, 4, 40, 2); ctx.fill(); rr(ctx, x + w / 2 + 5, y + 18 + ph / 2 - 20, 4, 40, 2); ctx.fill();
+  // gaveta
+  ctx.fillStyle = '#dba06a'; rr(ctx, x + 6, y + hh - gav - 4, w - 12, gav - 4, 5); ctx.fill();
+  ctx.fillStyle = '#5a3a1f'; rr(ctx, x + w / 2 - 14, y + hh - gav / 2 - 6, 28, 5, 2); ctx.fill();
+  ctx.fillStyle = '#0000001c'; ctx.fillRect(x + w - 8, y + 12, 8, hh - 12);
+  ctx.fillStyle = '#5a3a1f'; ctx.fillRect(x + 6, y + hh, 10, 6); ctx.fillRect(x + w - 16, y + hh, 10, 6);
+}
+
+function fogao(x, y, w, h) {
+  const top = y + 30, hh = h - 6;
+  // panela com vapor em cima
+  ctx.strokeStyle = '#ffffffaa'; ctx.lineWidth = 3; ctx.lineCap = 'round';
+  for (let i = 0; i < 3; i++) { const sx = x + w * (.3 + i * .12), o = Math.sin(t * 4 + i) * 4; ctx.beginPath(); ctx.moveTo(sx, y - 4); ctx.quadraticCurveTo(sx + 6 + o, y - 14, sx + o, y - 24); ctx.stroke() }
+  ctx.fillStyle = '#555'; rr(ctx, x + w * .18, y + 2, w * .5, 28, 6); ctx.fill();
+  ctx.fillStyle = '#777'; rr(ctx, x + w * .14, y, w * .58, 6, 3); ctx.fill();
+  ctx.fillStyle = '#333'; ctx.fillRect(x + w * .68, y + 10, 16, 5);
+  // corpo do fogão
+  ctx.fillStyle = '#f1f1ef'; rr(ctx, x, top, w, hh - 30, 8); ctx.fill();
+  ctx.fillStyle = '#2b2b2b'; ctx.fillRect(x, top, w, 6);
+  for (let i = 0; i < 4; i++) { ctx.fillStyle = '#444'; ctx.beginPath(); ctx.arc(x + w * (.2 + i * .2), top + 16, 4.5, 0, 7); ctx.fill() }
+  // porta do forno com luz acesa
+  const fy = top + 30, fh = Math.max(24, hh - 30 - 44);
+  ctx.fillStyle = '#d6d6d2'; rr(ctx, x + 8, fy, w - 16, fh, 6); ctx.fill();
+  const luz = ctx.createLinearGradient(0, fy, 0, fy + fh);
+  luz.addColorStop(0, '#3a2a20'); luz.addColorStop(1, '#ff8a3d');
+  ctx.fillStyle = luz; rr(ctx, x + 16, fy + 10, w - 32, fh - 20, 5); ctx.fill();
+  ctx.fillStyle = '#999'; rr(ctx, x + 14, fy + 3, w - 28, 4, 2); ctx.fill();
+  ctx.fillStyle = '#333'; ctx.fillRect(x + 6, y + hh, 10, 6); ctx.fillRect(x + w - 16, y + hh, 10, 6);
+}
+
+function maquinaLavar(x, y, w, h) {
+  const hh = h - 6;
+  ctx.fillStyle = '#f4f6f6'; rr(ctx, x, y, w, hh, 10); ctx.fill();
+  ctx.fillStyle = '#dde3e3'; ctx.fillRect(x + 3, y + 24, w - 6, 3);
+  ctx.fillStyle = '#2b2b2b'; rr(ctx, x + w - 34, y + 7, 22, 11, 3); ctx.fill();
+  ctx.fillStyle = '#5cf08a'; ctx.fillRect(x + w - 31, y + 10, 8, 5);
+  ctx.fillStyle = '#9aa5a5'; ctx.beginPath(); ctx.arc(x + 16, y + 13, 6, 0, 7); ctx.fill();
+  // porta redonda com roupa girando
+  const cx = x + w / 2, cy = y + 27 + (hh - 27) / 2, r = Math.min(w, hh - 27) * .36;
+  ctx.fillStyle = '#c3cccc'; ctx.beginPath(); ctx.arc(cx, cy, r + 6, 0, 7); ctx.fill();
+  ctx.fillStyle = '#7fc8f8'; ctx.beginPath(); ctx.arc(cx, cy, r, 0, 7); ctx.fill();
+  const a = t * 6;
+  for (const [c, o] of [['#e74c3c', 0], ['#ffd23f', 2.1], ['#16a085', 4.2]]) {
+    ctx.fillStyle = c; ctx.beginPath(); ctx.arc(cx + Math.cos(a + o) * r * .45, cy + Math.sin(a + o) * r * .45, r * .3, 0, 7); ctx.fill();
+  }
+  ctx.fillStyle = '#ffffff55'; ctx.beginPath(); ctx.arc(cx - r * .35, cy - r * .35, r * .25, 0, 7); ctx.fill();
+  ctx.fillStyle = '#0000001a'; ctx.fillRect(x + w - 8, y + 4, 6, hh - 8);
+  ctx.fillStyle = '#555'; ctx.fillRect(x + 8, y + hh, 10, 6); ctx.fillRect(x + w - 18, y + hh, 10, 6);
+}
+
+function planta(x, y, w, h, p) {
+  const vy = y + h - 78, cx = x + w / 2;
+  // tronco
+  ctx.fillStyle = '#7a4a22'; ctx.fillRect(cx - 5, y + w * .4, 10, vy - y - w * .4 + 4);
+  // folhas: círculos em volta da copa, e alguns ao longo do tronco
+  const s = p.semente;
+  for (let i = 0; i < 7; i++) {
+    const a = i / 7 * 6.28 + s, r = w * .26;
+    ctx.fillStyle = i % 2 ? '#2f9e44' : '#3fb950';
+    ctx.beginPath(); ctx.arc(cx + Math.cos(a) * r * .9, y + w * .42 + Math.sin(a) * r * .8, w * .24, 0, 7); ctx.fill();
+  }
+  ctx.fillStyle = '#4cc764'; ctx.beginPath(); ctx.arc(cx - w * .08, y + w * .34, w * .17, 0, 7); ctx.fill();
+  for (let yy = y + w; yy < vy - 30; yy += 46) {
+    const lado = ((yy - y) / 46 | 0) % 2 ? 1 : -1;
+    ctx.fillStyle = '#2f9e44'; ctx.beginPath(); ctx.ellipse(cx + lado * 14, yy, 14, 7, lado * .5, 0, 7); ctx.fill();
+  }
+  // vaso de barro
+  ctx.fillStyle = '#c2552b'; ctx.beginPath();
+  ctx.moveTo(x + w * .12, vy + 12); ctx.lineTo(x + w * .88, vy + 12); ctx.lineTo(x + w * .78, y + h); ctx.lineTo(x + w * .22, y + h); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#a8441f'; rr(ctx, x + w * .06, vy, w * .88, 16, 5); ctx.fill();
+}
+
+function ventilador(x, w, yb) {
+  const cx = x + w / 2, by = yb - 20;
+  ctx.fillStyle = '#4a4a4a'; ctx.fillRect(cx - 3, -10, 6, by - 10);
+  ctx.fillStyle = '#e9e9e9'; rr(ctx, cx - 18, by - 16, 36, 18, 9); ctx.fill();
+  // 4 pás girando, vistas de lado: o comprimento aparente muda com o cosseno do ângulo
+  const pas = [0, 1, 2, 3].map(i => t * 9 + i * Math.PI / 2).sort((a, b) => Math.sin(a) - Math.sin(b));
+  for (const a of pas) {
+    const L = Math.cos(a) * w / 2;
+    ctx.fillStyle = Math.sin(a) < 0 ? '#7a4a22' : '#a8693a';
+    rr(ctx, Math.min(cx, cx + L), by - 6, Math.abs(L), 9, 4); ctx.fill();
+  }
+  ctx.fillStyle = '#d0d0d0'; rr(ctx, cx - 11, by - 3, 22, 10, 5); ctx.fill();
+  ctx.fillStyle = '#fff3b0'; ctx.beginPath(); ctx.arc(cx, by + 9, 7, 0, 7); ctx.fill();
+}
+
+function lustre(x, w, yb) {
+  const cx = x + w / 2, bar = yb - 30;
+  const gl = ctx.createRadialGradient(cx, bar, 6, cx, bar, w * .8);
+  gl.addColorStop(0, '#fff3b055'); gl.addColorStop(1, '#fff3b000');
+  ctx.fillStyle = gl; ctx.beginPath(); ctx.arc(cx, bar, w * .8, 0, 7); ctx.fill();
+  ctx.fillStyle = '#b8860b'; ctx.fillRect(cx - 2, -10, 4, yb - 48);
+  ctx.fillStyle = '#d4a017'; rr(ctx, cx - 10, yb - 56, 20, 40, 9); ctx.fill();
+  rr(ctx, x + 6, bar, w - 12, 7, 3); ctx.fill();
+  const n = w > 110 ? 5 : 4;
+  for (let i = 0; i < n; i++) {
+    const px = x + 12 + i * (w - 24) / (n - 1);
+    ctx.fillStyle = '#fff'; rr(ctx, px - 3, bar - 14, 6, 14, 2); ctx.fill();
+    ctx.fillStyle = '#ffd23f'; ctx.beginPath(); ctx.ellipse(px, bar - 19 + Math.sin(t * 12 + i) * .8, 3.5, 5.5, 0, 0, 7); ctx.fill();
+    ctx.fillStyle = '#bfe7ff'; ctx.beginPath(); ctx.moveTo(px, bar + 9); ctx.lineTo(px + 4, bar + 17); ctx.lineTo(px, bar + 26); ctx.lineTo(px - 4, bar + 17); ctx.fill();
+  }
+}
+
+function vasoPendurado(x, w, yb) {
+  const cx = x + w / 2, top = yb - 66, amarra = Math.max(0, top - 70);
+  ctx.strokeStyle = '#c9a36b'; ctx.lineWidth = 2.5;
+  ctx.beginPath(); ctx.moveTo(cx, -10); ctx.lineTo(cx, amarra); ctx.stroke();
+  for (const f of [.1, .5, .9]) { ctx.beginPath(); ctx.moveTo(cx, amarra); ctx.lineTo(x + w * f, top + 8); ctx.stroke() }
+  // folhas por cima e caindo pelos lados
+  for (let i = 0; i < 5; i++) { ctx.fillStyle = i % 2 ? '#2f9e44' : '#3fb950'; ctx.beginPath(); ctx.ellipse(x + w * (.15 + i * .175), top + 4, 12, 8, (i - 2) * .4, 0, 7); ctx.fill() }
+  ctx.fillStyle = '#c2552b'; ctx.beginPath();
+  ctx.moveTo(x, top + 6); ctx.lineTo(x + w, top + 6); ctx.lineTo(x + w * .82, yb - 18); ctx.lineTo(x + w * .18, yb - 18); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#a8441f'; rr(ctx, x - 3, top + 4, w + 6, 10, 4); ctx.fill();
+  ctx.strokeStyle = '#2f9e44'; ctx.lineWidth = 3;
+  for (const s of [-1, 1]) { ctx.beginPath(); ctx.moveTo(cx + s * w * .4, top + 10); ctx.quadraticCurveTo(cx + s * w * .6, yb - 10, cx + s * w * .45, yb); ctx.stroke() }
+  ctx.fillStyle = '#3fb950'; for (const s of [-1, 1]) { ctx.beginPath(); ctx.ellipse(cx + s * w * .45, yb - 2, 6, 4, 0, 0, 7); ctx.fill() }
+}
+
+// ----- quarto e banheiro -----
+function comoda(x, y, w, h) {
+  // abajur em cima
+  const cx = x + w / 2;
+  ctx.fillStyle = '#fff3b060'; ctx.beginPath(); ctx.arc(cx, y + 18, 40, 0, 7); ctx.fill();
+  ctx.fillStyle = '#ffd23f'; ctx.beginPath(); ctx.moveTo(cx - 14, y); ctx.lineTo(cx + 14, y); ctx.lineTo(cx + 22, y + 30); ctx.lineTo(cx - 22, y + 30); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#2b1a12'; ctx.fillRect(cx - 2, y + 30, 4, 14);
+  ctx.fillStyle = '#e67e22'; rr(ctx, cx - 14, y + 42, 28, 12, 5); ctx.fill();
+  // gavetas
+  const by = y + 54, bh = h - 54 - 6;
+  ctx.fillStyle = '#f0e6d8'; rr(ctx, x, by, w, bh, 8); ctx.fill();
+  const n = Math.max(1, Math.round((bh - 10) / 46)), gh = (bh - 10) / n;
+  for (let i = 0; i < n; i++) {
+    ctx.fillStyle = '#e0d2bd'; rr(ctx, x + 7, by + 5 + i * gh, w - 14, gh - 6, 6); ctx.fill();
+    ctx.fillStyle = '#9b6236'; rr(ctx, cx - 12, by + 5 + i * gh + gh / 2 - 6, 24, 5, 2); ctx.fill();
+  }
+  ctx.fillStyle = '#0000001a'; ctx.fillRect(x + w - 8, by + 4, 6, bh - 8);
+  ctx.fillStyle = '#9b6236'; ctx.fillRect(x + 6, by + bh, 10, 6); ctx.fillRect(x + w - 16, by + bh, 10, 6);
+}
+
+function privada(x, y, w, h) {
+  // caixa acoplada atrás (esquerda), assento e pé
+  ctx.fillStyle = '#f7fbfb'; rr(ctx, x, y, w * .4, h * .55, 8); ctx.fill();
+  ctx.fillStyle = '#c9d4d4'; rr(ctx, x + w * .08, y + 8, w * .22, 6, 3); ctx.fill();
+  ctx.fillStyle = '#e9f0f0'; ctx.beginPath();
+  ctx.moveTo(x + w * .22, y + h * .7); ctx.lineTo(x + w * .72, y + h * .7); ctx.lineTo(x + w * .62, y + h); ctx.lineTo(x + w * .3, y + h); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#ffffff'; rr(ctx, x, y + h * .44, w, h * .28, 14); ctx.fill();
+  ctx.fillStyle = '#2e86de'; rr(ctx, x + w * .3, y + h * .42, w * .7, 7, 3); ctx.fill();
+  ctx.fillStyle = '#0000001a'; rr(ctx, x + w * .05, y + h * .6, w * .9, h * .1, 6); ctx.fill();
+}
+
+function banheira(x, y, w, h) {
+  const ty = y + h * .28, th = h - h * .28 - 12;
+  // espuma com patinho
+  ctx.fillStyle = '#ffffff';
+  for (let i = 0; i < 7; i++) { ctx.beginPath(); ctx.arc(x + w * (.2 + i * .1), ty - 4 + Math.sin(i * 2 + t * 2) * 3, h * .14, 0, 7); ctx.fill() }
+  ctx.fillStyle = '#ffd23f'; ctx.beginPath(); ctx.arc(x + w * .62, ty - h * .16, 9, 0, 7); ctx.arc(x + w * .67, ty - h * .24, 7, 0, 7); ctx.fill();
+  ctx.fillStyle = '#e67e22'; ctx.fillRect(x + w * .67 + 5, ty - h * .25, 7, 4);
+  // torneira
+  ctx.fillStyle = '#9aa5a5'; ctx.fillRect(x + 6, ty - 30, 8, 30); rr(ctx, x + 6, ty - 34, 26, 8, 4); ctx.fill();
+  // corpo da banheira
+  ctx.fillStyle = '#f7fbfb'; rr(ctx, x, ty, w, th, [6, 6, 30, 30]); ctx.fill();
+  ctx.fillStyle = '#d6e6ea'; rr(ctx, x, ty, w, 10, 5); ctx.fill();
+  ctx.fillStyle = '#0000000f'; rr(ctx, x + 10, ty + th * .55, w - 20, th * .35, 20); ctx.fill();
+  // pezinhos dourados
+  ctx.fillStyle = '#d4a017'; for (const px of [x + w * .15, x + w * .8]) { ctx.beginPath(); ctx.ellipse(px, y + h - 6, 9, 6, 0, 0, 7); ctx.fill() }
+}
+
+function pia(x, y, w, h) {
+  // torneira e cuba em cima, gabinete embaixo (cresce com a altura)
+  ctx.fillStyle = '#9aa5a5'; ctx.fillRect(x + w * .6, y - 6, 7, 16); rr(ctx, x + w * .42, y - 8, w * .25, 6, 3); ctx.fill();
+  ctx.fillStyle = '#ffffff'; rr(ctx, x - 4, y + 8, w + 8, 22, 8); ctx.fill();
+  ctx.fillStyle = '#d6e6ea'; rr(ctx, x + w * .2, y + 10, w * .6, 6, 3); ctx.fill();
+  const gy = y + 30, gh = h - 30 - 6;
+  ctx.fillStyle = '#2e86de'; ctx.fillRect(x, gy, w, gh);
+  const n = Math.max(1, Math.round(gh / 110)), lh = gh / n;
+  for (let i = 0; i < n; i++) for (let j = 0; j < 2; j++) {
+    const dx = x + 5 + j * (w - 10) / 2;
+    ctx.fillStyle = '#4b9be6'; rr(ctx, dx + 2, gy + 5 + i * lh, (w - 10) / 2 - 4, lh - 10, 5); ctx.fill();
+    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(j ? dx + 10 : dx + (w - 10) / 2 - 10, gy + i * lh + lh / 2, 3.5, 0, 7); ctx.fill();
+  }
+  ctx.fillStyle = '#0000001c'; ctx.fillRect(x + w - 8, gy, 8, gh);
+  ctx.fillStyle = '#555'; ctx.fillRect(x + 6, y + h - 6, 10, 6); ctx.fillRect(x + w - 16, y + h - 6, 10, 6);
+}
+
+function chuveiro(x, w, yb) {
+  const px = x + w * .2, cx = x + w / 2;
+  // cano descendo do teto e fazendo a curva
+  ctx.fillStyle = '#b7c2c4'; ctx.fillRect(px - 5, -10, 10, yb - 36);
+  rr(ctx, px - 5, yb - 50, cx - px + 5, 10, 5); ctx.fill();
+  ctx.fillStyle = '#9aa5a5'; ctx.fillRect(cx - 4, yb - 44, 8, 12);
+  // ducha
+  ctx.fillStyle = '#d9e2e4'; ctx.beginPath();
+  ctx.moveTo(cx - 12, yb - 34); ctx.lineTo(cx + 12, yb - 34); ctx.lineTo(cx + w * .4, yb - 8); ctx.lineTo(cx - w * .4, yb - 8); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#9fb0b3'; rr(ctx, cx - w * .4, yb - 10, w * .8, 6, 3); ctx.fill();
+  // gotinhas caindo (só enfeite)
+  ctx.fillStyle = '#5ec8ff';
+  for (let i = 0; i < 6; i++) {
+    const gx = cx - w * .32 + i * w * .128, gy = yb + ((t * 220 + i * 37) % 70);
+    ctx.globalAlpha = 1 - (gy - yb) / 70; ctx.fillRect(gx, gy, 3, 9);
+  }
+  ctx.globalAlpha = 1;
+}
+
+// O desenho especial: a imagem que você desenhou, num cartão preto que brilha e balança.
+const imgRabisco = new Image();
+imgRabisco.src = 'rabisco.png';
+function desenhaRabisco(c) {
+  const y = c.y + Math.sin(t * 3 + c.fase) * 6;
+  ctx.save(); ctx.translate(c.x, y); ctx.rotate(Math.sin(t * 4 + c.fase) * .12);
+  const br = 48 + Math.sin(t * 6 + c.fase) * 5;
+  const gl = ctx.createRadialGradient(0, 0, 12, 0, 0, br);
+  gl.addColorStop(0, '#ffd23fcc'); gl.addColorStop(.6, '#2ef59a55'); gl.addColorStop(1, '#2ef59a00');
+  ctx.fillStyle = gl; ctx.beginPath(); ctx.arc(0, 0, br, 0, 7); ctx.fill();
+  const w = 48, h = 62;
+  ctx.fillStyle = '#000'; rr(ctx, -w / 2 - 4, -h / 2 - 4, w + 8, h + 8, 10); ctx.fill();
+  ctx.strokeStyle = '#ffd23f'; ctx.lineWidth = 2.5; ctx.stroke();
+  if (imgRabisco.complete && imgRabisco.naturalWidth) {
+    ctx.save(); rr(ctx, -w / 2, -h / 2, w, h, 7); ctx.clip();
+    ctx.drawImage(imgRabisco, -w / 2, -h / 2, w, h); ctx.restore();
+  } else {
+    // se a imagem não carregar, desenha um rabisco parecido
+    ctx.strokeStyle = '#2ef59a'; ctx.lineWidth = 3;
+    ctx.strokeRect(-18, -24, 6, 20); ctx.strokeRect(2, -24, 16, 10); ctx.strokeRect(4, 14, 16, 10);
+    ctx.strokeStyle = '#ffd23f'; ctx.beginPath();
+    for (let k = 0; k < 14; k++) ctx.lineTo(Math.cos(k * 2.3) * 14, Math.sin(k * 1.7) * 14 + 4);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function desenhaPrato(c) {
+  if (c.tipo === 'rabisco') return desenhaRabisco(c);
+  const y = c.y + Math.sin(t * 3 + c.fase) * 6;
+  ctx.save(); ctx.translate(c.x, y); ctx.scale(1.25, 1.25);
+  // brilho
+  const br = 34 + Math.sin(t * 5 + c.fase) * 3;
+  const gl = ctx.createRadialGradient(0, 0, 10, 0, 0, br);
+  gl.addColorStop(0, '#fff8'); gl.addColorStop(1, '#fff0');
+  ctx.fillStyle = gl; ctx.beginPath(); ctx.arc(0, 0, br, 0, 7); ctx.fill();
+  // prato
+  ctx.fillStyle = '#00000025'; ctx.beginPath(); ctx.ellipse(0, 12, 26, 8, 0, 0, 7); ctx.fill();
+  ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.ellipse(0, 6, 27, 11, 0, 0, 7); ctx.fill();
+  ctx.strokeStyle = '#3a8fd8'; ctx.lineWidth = 2.5; ctx.stroke();
+  ctx.fillStyle = '#eef4fb'; ctx.beginPath(); ctx.ellipse(0, 6, 18, 7, 0, 0, 7); ctx.fill();
+  // comida
+  const f = c.tipo;
+  if (f === 'macarrao') {
+    ctx.fillStyle = '#f5c542'; ctx.beginPath(); ctx.ellipse(0, 0, 17, 10, 0, 0, 7); ctx.fill();
+    ctx.strokeStyle = '#d9a520'; ctx.lineWidth = 2;
+    for (let i = -2; i <= 2; i++) { ctx.beginPath(); ctx.arc(i * 6, 0, 5, 0, 3.4); ctx.stroke() }
+    ctx.fillStyle = '#e0412b'; ctx.beginPath(); ctx.arc(0, -4, 7, 0, 7); ctx.fill();
+    ctx.fillStyle = '#7a3b1b'; for (const [a, b] of [[-9, 2], [9, 1]]) { ctx.beginPath(); ctx.arc(a, b, 4, 0, 7); ctx.fill() }
+  } else if (f === 'pizza') {
+    ctx.fillStyle = '#e8a44a'; ctx.beginPath(); ctx.moveTo(-16, -6); ctx.lineTo(16, -6); ctx.lineTo(0, 12); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#ffd54d'; ctx.beginPath(); ctx.moveTo(-12, -3); ctx.lineTo(12, -3); ctx.lineTo(0, 9); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#c0392b'; for (const [a, b] of [[-5, -1], [5, -1], [0, 4]]) { ctx.beginPath(); ctx.arc(a, b, 2.6, 0, 7); ctx.fill() }
+    ctx.fillStyle = '#c98236'; rr(ctx, -17, -10, 34, 6, 3); ctx.fill();
+  } else if (f === 'bolo') {
+    ctx.fillStyle = '#7a4a2a'; ctx.beginPath(); ctx.moveTo(-14, 6); ctx.lineTo(14, 6); ctx.lineTo(14, -6); ctx.lineTo(-6, -12); ctx.lineTo(-14, -6); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#ff8fb1'; ctx.beginPath(); ctx.moveTo(-14, -6); ctx.lineTo(-6, -12); ctx.lineTo(14, -6); ctx.lineTo(14, -2); ctx.lineTo(-14, -2); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#fff'; ctx.fillRect(-14, 0, 28, 3);
+    ctx.fillStyle = '#e0233b'; ctx.beginPath(); ctx.arc(0, -13, 4, 0, 7); ctx.fill();
+  } else if (f === 'burger') {
+    ctx.fillStyle = '#e39b3c'; ctx.beginPath(); ctx.ellipse(0, -5, 15, 9, 0, 3.14, 0); ctx.fill();
+    ctx.fillStyle = '#4caf50'; ctx.fillRect(-16, -5, 32, 3);
+    ctx.fillStyle = '#ffc928'; ctx.fillRect(-14, -2, 28, 3);
+    ctx.fillStyle = '#6b3a1f'; rr(ctx, -15, 1, 30, 6, 3); ctx.fill();
+    ctx.fillStyle = '#e39b3c'; rr(ctx, -14, 7, 28, 5, 3); ctx.fill();
+    ctx.fillStyle = '#fff6'; for (const a of [-6, 0, 6]) { ctx.beginPath(); ctx.ellipse(a, -9, 1.6, 1, 0, 0, 7); ctx.fill() }
+  } else {
+    ctx.fillStyle = '#5cb85c'; for (const [a, b] of [[-8, 0], [6, -2], [0, 3], [-2, -5]]) { ctx.beginPath(); ctx.ellipse(a, b, 8, 5, a / 10, 0, 7); ctx.fill() }
+    ctx.fillStyle = '#e74c3c'; for (const [a, b] of [[-5, -3], [8, 2]]) { ctx.beginPath(); ctx.arc(a, b, 3.5, 0, 7); ctx.fill() }
+    ctx.fillStyle = '#f1c40f'; ctx.beginPath(); ctx.arc(2, -6, 2.5, 0, 7); ctx.fill();
+  }
+  ctx.restore();
+}
+
+function desenhaMosca() {
+  const m = mosca;
+  ctx.save(); ctx.translate(m.x, m.y);
+  const ang = modo === 'inicio' ? Math.sin(t * 3) * .1 : Math.max(-.5, Math.min(1.2, m.vy / 600));
+  ctx.rotate(modo === 'fim' ? Math.PI * .9 : ang);
+  // sombra das asas (atrás)
+  const ab = Math.sin(m.asa);
+  ctx.fillStyle = '#dff4ffaa'; ctx.strokeStyle = '#9fc6dd'; ctx.lineWidth = 1.5;
+  ctx.save(); ctx.translate(-4, -10); ctx.rotate(-.5 + ab * .5); ctx.beginPath(); ctx.ellipse(-8, -12, 9, 18, -.4, 0, 7); ctx.fill(); ctx.stroke(); ctx.restore();
+  // pernas
+  ctx.strokeStyle = '#1b1b1b'; ctx.lineWidth = 2; ctx.lineCap = 'round';
+  for (const k of [-8, -1, 6]) { ctx.beginPath(); ctx.moveTo(k, 8); ctx.lineTo(k - 3, 16); ctx.lineTo(k - 7, 18); ctx.stroke() }
+  // abdômen
+  const gb = ctx.createLinearGradient(-20, -10, 10, 14);
+  gb.addColorStop(0, '#3fb37a'); gb.addColorStop(.45, '#1f4f45'); gb.addColorStop(1, '#141414');
+  ctx.fillStyle = gb; ctx.beginPath(); ctx.ellipse(-8, 2, 15, 11, 0, 0, 7); ctx.fill();
+  ctx.strokeStyle = '#0006'; ctx.lineWidth = 1.5;
+  for (const k of [-14, -8, -2]) { ctx.beginPath(); ctx.arc(k, 2, 10, -1, 1); ctx.stroke() }
+  // tórax
+  ctx.fillStyle = '#262626'; ctx.beginPath(); ctx.ellipse(6, 0, 9, 9, 0, 0, 7); ctx.fill();
+  // cabeça
+  ctx.fillStyle = '#1b1b1b'; ctx.beginPath(); ctx.arc(15, 1, 8, 0, 7); ctx.fill();
+  // olhos enormes
+  ctx.fillStyle = '#c0281e'; ctx.beginPath(); ctx.ellipse(17, -4, 7, 8, .3, 0, 7); ctx.fill();
+  ctx.fillStyle = '#e6402f'; ctx.beginPath(); ctx.ellipse(18, -5, 4.5, 5, .3, 0, 7); ctx.fill();
+  ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(20, -8, 2.2, 0, 7); ctx.fill();
+  // tromba
+  ctx.strokeStyle = '#1b1b1b'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(20, 6); ctx.lineTo(24, 11); ctx.stroke();
+  // asa da frente
+  ctx.fillStyle = '#eefaffcc'; ctx.strokeStyle = '#9fc6dd';
+  ctx.save(); ctx.translate(0, -8); ctx.rotate(-.2 + ab * .6); ctx.beginPath(); ctx.ellipse(-6, -14, 9, 19, -.25, 0, 7); ctx.fill(); ctx.stroke();
+  ctx.strokeStyle = '#9fc6dd88'; ctx.beginPath(); ctx.moveTo(-2, 0); ctx.lineTo(-8, -26); ctx.stroke(); ctx.restore();
+  if (modo === 'fim') { ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; for (const s of [-1, 1]) { ctx.beginPath(); ctx.moveTo(14, -7 + s * 3); ctx.lineTo(21, -1 - s * 3); ctx.stroke() } }
+  ctx.restore();
+}
+
+// cada cômodo tem o seu chão: [cor do chão, cor da borda, cor das linhas]
+function desenhaChao(i) {
+  const [cor, borda, linha] = COMODOS[i].chao;
+  ctx.fillStyle = cor; ctx.fillRect(0, CHAO, W, H - CHAO);
+  if (COMODOS[i].nome === 'Banheiro') {
+    // piso quadriculado
+    ctx.fillStyle = linha;
+    for (let x = 0, k = 0; x < W; x += 30, k++) for (let y = CHAO + 12, j = 0; y < H; y += 30, j++) if ((k + j) % 2) ctx.fillRect(x, y, 30, 30);
+  } else {
+    ctx.fillStyle = linha;
+    for (let x = 0; x < W; x += 60) ctx.fillRect(x, CHAO + 12, 3, H - CHAO);
+  }
+  ctx.fillStyle = borda; ctx.fillRect(0, CHAO, W, 12);
+  ctx.fillStyle = '#00000020'; ctx.fillRect(0, CHAO + 12, W, 5);
+}
+
+// texto com contorno (para ler bem em qualquer fundo)
+function textoContorno(txt, x, y, px, cor = '#fff') {
+  ctx.font = `800 ${px}px Manrope, sans-serif`; ctx.textAlign = 'center';
+  ctx.lineWidth = px / 6; ctx.strokeStyle = '#2b1a12'; ctx.lineJoin = 'round'; ctx.fillStyle = cor;
+  ctx.strokeText(txt, x, y); ctx.fillText(txt, x, y);
+}
+
+function desenha() {
+  const esc = cv.width / W;
+  ctx.setTransform(esc, 0, 0, cv.height / H, 0, 0);
+  if (tremor > 0) ctx.translate((Math.random() - .5) * tremor, (Math.random() - .5) * tremor);
+  const fx = fundoX % 960;
+  // fundo do cômodo anterior e, por cima, o novo ficando cada vez mais visível
+  for (const [i, a] of [[comodoAntes, 1], [comodo, mistura]]) {
+    if (a <= 0) continue;
+    ctx.globalAlpha = a;
+    ctx.drawImage(COMODOS[i].fundo, -fx, 0); ctx.drawImage(COMODOS[i].fundo, 960 - fx, 0);
+    ctx.globalAlpha = 1;
+  }
+  for (const p of moveis) desenhaMovel(p);
+  for (const c of pratos) desenhaPrato(c);
+  desenhaChao(comodoAntes);
+  if (mistura > 0) { ctx.globalAlpha = mistura; desenhaChao(comodo); ctx.globalAlpha = 1 }
+  desenhaRastro();
+  desenhaMosca();
+  for (const f of efeitos) {
+    const k = f.t / f.dur;
+    if (f.txt) {
+      ctx.globalAlpha = 1 - k; ctx.fillStyle = f.grande ? '#ffd23f' : '#fff'; ctx.strokeStyle = '#2b1a12'; ctx.lineWidth = f.grande ? 7 : 5;
+      ctx.font = `800 ${f.grande ? 40 : 26}px Manrope, sans-serif`; ctx.textAlign = 'center';
+      ctx.strokeText(f.txt, f.x, f.y - 20 - k * 40); ctx.fillText(f.txt, f.x, f.y - 20 - k * 40);
+    } else {
+      ctx.globalAlpha = 1 - k; ctx.fillStyle = f.cor || '#ffd23f';
+      ctx.beginPath(); ctx.arc(f.x + f.vx * f.t, f.y + f.vy * f.t, 4 * (1 - k) + 1, 0, 7); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  }
+  // placar grande durante o jogo
+  if (modo === 'jogando') {
+    textoContorno(pontos(), W / 2, 80, 54);
+    // em que cômodo estamos (sem barra de progresso: a troca de cômodo é surpresa)
+    ctx.textAlign = 'left'; ctx.font = '800 17px Manrope, sans-serif';
+    const larg = ctx.measureText(COMODOS[comodo].nome).width + 24;
+    ctx.fillStyle = '#2b1a12cc'; rr(ctx, 12, 14, larg, 34, 12); ctx.fill();
+    ctx.fillStyle = '#fff'; ctx.fillText(COMODOS[comodo].nome, 24, 37);
+  }
+  // aviso grande quando entra num cômodo novo: aparece, fica e some
+  if (aviso) {
+    const k = aviso.t, a = Math.min(1, k / .3, (2.4 - k) / .5);
+    ctx.globalAlpha = Math.max(0, a);
+    const y = 250 - (1 - Math.min(1, k / .3)) * 20;
+    textoContorno(aviso.texto, W / 2, y, 58, '#ffd23f');
+    textoContorno(aviso.sub, W / 2, y + 36, 20);
+    ctx.globalAlpha = 1;
+  }
+}
+
+// ---------- laço principal ----------
+let ultimo = performance.now();
+function quadro(agora) {
+  const dt = Math.min(.033, (agora - ultimo) / 1000); ultimo = agora;
+  atualiza(dt); desenha();
+  requestAnimationFrame(quadro);
+}
+ajusta();
+requestAnimationFrame(quadro);
+}
+</script>
+</body>
+</html>
