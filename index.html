@@ -277,6 +277,20 @@ $('nick').addEventListener('input', () => {
   $('nickDica').textContent = !n ? 'Escolha bem: depois da primeira partida ele não muda mais.' : NICK_OK.test(n) ? 'Boa! Depois da primeira partida esse apelido fica fixo.' : 'Use de 2 a 16 letras, números, espaço, ponto ou traço.';
 });
 mostraNick();
+// Se o nome deste aparelho foi trocado no banco, o jogo passa a usar o nome novo.
+function usaNickDoBanco(nome) {
+  if (typeof nome !== 'string' || !nome || nome === nickFixo) return;
+  nickFixo = nome;
+  try { localStorage.setItem(NICK_FIXO, nome) } catch (e) {}
+  mostraNick();
+}
+async function confereNick() {
+  if (!rankingLigado()) return;
+  try {
+    const r = await fetch(`${RANKING.url}/rest/v1/rpc/meu_nick`, { method: 'POST', headers: cabecalhos(), body: JSON.stringify({ p_dono: dono }) });
+    if (r.ok) usaNickDoBanco(await r.json());
+  } catch (e) {}
+}
 const cabecalhos = () => ({ apikey: RANKING.chave, Authorization: 'Bearer ' + RANKING.chave, 'Content-Type': 'application/json' });
 
 const BASE = () => `${RANKING.url}/rest/v1/ranking`;
@@ -295,13 +309,13 @@ function linhaRanking(pos, l, comMetros) {
   return li;
 }
 
-// Ranking embaixo do jogo: os 10 melhores.
+// Ranking embaixo do jogo: todo mundo (até 1000 apelidos, para a página não ficar pesada).
 async function carregaRanking() {
   if (!rankingLigado()) { $('rStatus').textContent = 'O ranking online liga quando o jogo estiver na internet, ligado ao banco de dados.'; return }
   try {
-    const lista = await (await pega(`${BASE()}?select=nick,pontos,metros&order=pontos.desc,atualizado_em.asc&limit=10`)).json();
+    const lista = await (await pega(`${BASE()}?select=nick,pontos,metros&order=pontos.desc,atualizado_em.asc&limit=1000`)).json();
     $('rLista').replaceChildren(...lista.map((l, i) => linhaRanking(i + 1, l, true)));
-    $('rStatus').textContent = lista.length ? 'Os 10 melhores. Vale o melhor resultado de cada apelido.' : 'Ninguém no ranking ainda. Seja o primeiro!';
+    $('rStatus').textContent = lista.length ? `${lista.length} ${lista.length === 1 ? 'jogador' : 'jogadores'}. Vale o melhor resultado de cada apelido.` : 'Ninguém no ranking ainda. Seja o primeiro!';
   } catch (e) { $('rStatus').textContent = 'Não deu para carregar o ranking agora.' }
 }
 
@@ -352,12 +366,15 @@ async function enviaPontos(p) {
       }
       throw new Error(r.status);
     }
+    // o banco devolve o apelido que ficou valendo (pode ter sido trocado pelo dono do jogo)
+    usaNickDoBanco(await r.json().catch(() => null));
     $('oRank').textContent = '';
     await mostraTop5();
     carregaRanking();
   } catch (e) { $('oRank').textContent = 'Não deu para salvar no ranking (sem internet?).' }
 }
 carregaRanking();
+confereNick();
 
 // ---------- tamanho do canvas (nítido em tela retina) ----------
 function ajusta() {

@@ -47,10 +47,14 @@ as $$
 $$;
 
 -- 4) A única porta de entrada para gravar pontos.
---    Confere apelido, números e o código do aparelho; só troca o resultado se for MAIOR.
-drop function if exists public.registra_pontos(text, integer, integer, integer);  -- versão antiga, sem dono
-create or replace function public.registra_pontos(p_nick text, p_pontos integer, p_metros integer, p_pratos integer, p_dono uuid)
-returns void
+--    Cada aparelho (código "dono") tem UMA linha no ranking. Se o aparelho já tem linha,
+--    os pontos vão sempre para ela, mesmo que o dono do jogo tenha trocado o nome dela
+--    no banco (ex.: apelido feio renomeado). Só troca o resultado se for MAIOR.
+--    Devolve o apelido que ficou valendo, para o jogo atualizar o nome na tela.
+drop function if exists public.registra_pontos(text, integer, integer, integer);        -- versão antiga, sem dono
+drop function if exists public.registra_pontos(text, integer, integer, integer, uuid);  -- versão que não devolvia o nome
+create function public.registra_pontos(p_nick text, p_pontos integer, p_metros integer, p_pratos integer, p_dono uuid)
+returns text
 language plpgsql
 security definer
 set search_path = public
@@ -59,9 +63,6 @@ declare
   n text := regexp_replace(btrim(p_nick), '\s+', ' ', 'g');
   atual ranking%rowtype;
 begin
-  if n !~ '^[A-Za-z0-9À-ÿ _.-]{2,16}$' then
-    raise exception 'apelido inválido';
-  end if;
   if p_pontos is null or p_pontos < 0 or p_pontos > 100000
      or p_metros is null or p_metros < 0 or p_pratos is null or p_pratos < 0 then
     raise exception 'pontuação inválida';
@@ -70,16 +71,22 @@ begin
     raise exception 'aparelho inválido';
   end if;
 
-  select * into atual from ranking where lower(nick) = lower(n) for update;
+  -- o aparelho já tem linha? os pontos vão para ela, com o nome que estiver lá
+  select * into atual from ranking where dono = p_dono order by pontos desc limit 1 for update;
   if not found then
-    insert into ranking (nick, pontos, metros, pratos, dono)
-    values (n, p_pontos, p_metros, p_pratos, p_dono)
-    on conflict ((lower(nick))) do nothing;
-    return;
-  end if;
-
-  if atual.dono is not null and atual.dono <> p_dono then
-    raise exception 'apelido em uso';
+    if n !~ '^[A-Za-z0-9À-ÿ _.-]{2,16}$' then
+      raise exception 'apelido inválido';
+    end if;
+    select * into atual from ranking where lower(nick) = lower(n) for update;
+    if not found then
+      insert into ranking (nick, pontos, metros, pratos, dono)
+      values (n, p_pontos, p_metros, p_pratos, p_dono)
+      on conflict ((lower(nick))) do nothing;
+      return n;
+    end if;
+    if atual.dono is not null and atual.dono <> p_dono then
+      raise exception 'apelido em uso';
+    end if;
   end if;
 
   update ranking set
@@ -88,11 +95,30 @@ begin
     metros        = case when p_pontos > pontos then p_metros else metros end,
     pratos        = case when p_pontos > pontos then p_pratos else pratos end,
     atualizado_em = case when p_pontos > pontos then now() else atualizado_em end
-  where lower(nick) = lower(n);
+  where lower(nick) = lower(atual.nick);
+  return atual.nick;
 end;
 $$;
+
+-- 5) "Qual é o meu apelido no ranking?" — o jogo pergunta ao abrir, para mostrar
+--    o nome certo se ele tiver sido trocado no banco.
+create or replace function public.meu_nick(p_dono uuid)
+returns text
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select nick from ranking where dono = p_dono order by pontos desc limit 1;
+$$;
+create index if not exists ranking_dono on public.ranking (dono);
 
 revoke all on function public.nick_livre(text, uuid) from public;
 grant execute on function public.nick_livre(text, uuid) to anon, authenticated;
 revoke all on function public.registra_pontos(text, integer, integer, integer, uuid) from public;
 grant execute on function public.registra_pontos(text, integer, integer, integer, uuid) to anon, authenticated;
+revoke all on function public.meu_nick(uuid) from public;
+grant execute on function public.meu_nick(uuid) to anon, authenticated;
+
+-- Para trocar o nome de alguém no ranking (o aparelho dele passa a jogar com o nome novo):
+--   update public.ranking set nick = 'nome novo' where nick = 'nome antigo';
