@@ -1,4 +1,4 @@
-# Gabriel Mosca
+﻿# Flappy Mosca
 
 Jogo de navegador: você controla uma mosca que voa pela casa (cozinha, sala, quarto e banheiro),
 desvia dos móveis e come os pratos pelo caminho. Toque na tela, clique ou aperte espaço para bater as asas.

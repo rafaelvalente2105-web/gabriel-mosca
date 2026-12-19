@@ -3,92 +3,137 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Gabriel Mosca</title>
-<meta name="claude:search" content="Gabriel Mosca: jogo de navegador no estilo Flappy Bird e do jogo do dinossauro, em que você controla uma mosca voando pela casa e o placar conta a distância voada, ficando mais rápido quanto mais longe. Toque, clique ou aperte espaço para bater as asas, desvie de móveis de tamanhos variados (geladeira, televisão, sofá, cama, guarda-roupa, fogão, máquina de lavar, ventilador, lustre e plantas) e colete pratos de comida pelo caminho. Passa por cozinha, sala, quarto e banheiro, com música de fundo e botão para ligar e desligar o som.">
+<title>Flappy Mosca</title>
+<meta name="claude:search" content="Flappy Mosca: jogo de navegador no estilo Flappy Bird e do jogo do dinossauro, em que você controla uma mosca voando pela casa e o placar conta a distância voada, ficando mais rápido quanto mais longe. Toque, clique ou aperte espaço para bater as asas, desvie de móveis de tamanhos variados (geladeira, televisão, sofá, cama, guarda-roupa, fogão, máquina de lavar, ventilador, lustre e plantas) e colete pratos de comida pelo caminho. Passa por cozinha, sala, quarto e banheiro, com música de fundo e botão para ligar e desligar o som.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Manrope:wght@500;700;800&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#c8412b,#3a130d);--ink:#fff;--card:light-dark(#2b1a12,#1c0f0a);--acc:#ffd23f}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+/* fundo da página: o ladrilho fundo.svg (rastros, mosquinhas, pratos) com um escurecido nas bordas */
+:root{color-scheme:dark;--bg:#241640;--ink:#fff;--card:#170e2c;--acc:#ffd23f;--verde:#2ef59a;--logo:'Lilita One',Manrope,system-ui,sans-serif}
 *{box-sizing:border-box;min-width:0}
-html,body{height:100%}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Manrope,system-ui,sans-serif;overflow-x:clip;display:flex;flex-direction:column;align-items:center}
-header{width:100%;max-width:520px;padding:14px 16px 10px;display:flex;align-items:flex-end;justify-content:space-between;gap:12px;flex-wrap:wrap}
-h1{margin:0;font-size:clamp(30px,7vw,44px);line-height:1.05;font-weight:800;letter-spacing:-.02em}
-header p{margin:2px 0 0;font-size:15px;opacity:.85}
-.stats{display:flex;gap:8px}
-.stat{background:var(--card);border-radius:14px;padding:6px 10px;text-align:center;min-width:62px}
-.stat b{display:block;font-size:22px;line-height:1.1;color:var(--acc)}
-.stat span{font-size:13px;opacity:.8}
-main{position:relative;width:min(100% - 24px,480px);aspect-ratio:2/3;max-height:calc(100dvh - 120px);border-radius:24px;overflow:hidden;box-shadow:0 18px 40px #0005;margin-bottom:16px}
-@supports (max-height:1dvh){main{width:min(100% - 24px,480px,(100dvh - 120px)*2/3)}}
+html,body{min-height:100%}
+body{margin:0;color:var(--ink);font:16px/1.5 Manrope,system-ui,sans-serif;overflow-x:clip;display:flex;flex-direction:column;align-items:center;padding-top:12px;
+  background:radial-gradient(ellipse at 50% 30%,#24164000 40%,#0d0820cc 100%) fixed,url(fundo.svg) 0 0/360px 360px,var(--bg)}
+main{position:relative;width:min(100% - 24px,480px);aspect-ratio:2/3;max-height:calc(100dvh - 24px);border-radius:24px;overflow:hidden;box-shadow:0 0 0 4px #0c0818,0 18px 44px #000a;margin-bottom:18px}
+@supports (max-height:1dvh){main{width:min(100% - 24px,480px,(100dvh - 24px)*2/3)}}
 canvas{display:block;width:100%;height:100%;touch-action:none;cursor:pointer}
-.ov{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:24px;text-align:center;background:#2b1a12aa;transition:opacity .2s}
+.ov{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:safe center;gap:10px;padding:20px 18px;text-align:center;background:#170e2cc4;overflow-y:auto;transition:opacity .2s}
 .ov[hidden]{display:none}
-.ov h2{margin:0;font-size:clamp(30px,8vw,42px);line-height:1.05;font-weight:800}
-.ov p{margin:0;max-width:30ch;font-size:16px}
-.ov .big{font-size:20px;font-weight:700;color:var(--acc)}
-button{font:800 18px Manrope,sans-serif;min-height:48px;padding:10px 28px;border:0;border-radius:999px;background:var(--acc);color:#2b1a12;cursor:pointer;box-shadow:0 4px 0 #b88a00}
+.ov h2{margin:0;font:400 clamp(38px,11vw,54px)/1 var(--logo);color:var(--acc);-webkit-text-stroke:6px #0c0818;paint-order:stroke fill;text-shadow:0 5px 0 #0c0818}
+.ov p{margin:0;max-width:32ch;font-size:15px}
+button{font:800 18px Manrope,sans-serif;min-height:48px;padding:10px 32px;border:0;border-radius:999px;background:var(--acc);color:#2b1a12;cursor:pointer;box-shadow:0 4px 0 #b88a00}
 button:active{transform:translateY(2px);box-shadow:0 2px 0 #b88a00}
 button:focus-visible{outline:3px solid #fff;outline-offset:3px}
-.keys{font-size:14px;opacity:.85}
-.som{position:absolute;top:12px;right:12px;z-index:2;width:48px;height:48px;min-height:0;padding:0;border-radius:50%;background:#2b1a12cc;color:#fff;box-shadow:none;display:grid;place-items:center}
+.keys{font-size:13px!important;opacity:.8}
+.som{position:absolute;top:12px;right:12px;z-index:2;width:48px;height:48px;min-height:0;padding:0;border-radius:50%;background:#170e2ccc;color:#fff;box-shadow:none;display:grid;place-items:center}
 .som:active{transform:scale(.94);box-shadow:none}
 .som svg{width:24px;height:24px}
-label.nick{font-size:15px;font-weight:700;margin-top:4px}
-#nick{font:700 16px Manrope,sans-serif;width:min(100%,260px);min-height:46px;padding:10px 16px;border:2px solid #ffffff55;border-radius:14px;background:#ffffffee;color:#2b1a12;text-align:center}
+
+/* ----- tela de abertura, com cara de jogo ----- */
+#ovStart{background:linear-gradient(#170e2c99,#170e2cdd 70%)}
+.logo{margin:0 0 6px;font:400 1em/0.92 var(--logo);display:flex;flex-direction:column;align-items:center;transform:rotate(-4deg);animation:flutua 2.4s ease-in-out infinite}
+.logo span{display:block;-webkit-text-stroke:8px #0c0818;paint-order:stroke fill;text-shadow:0 7px 0 #0c0818}
+.logo .l1{font-size:clamp(40px,12vw,58px);color:#fff}
+.logo .l2{font-size:clamp(58px,17vw,84px);color:var(--acc);display:flex;align-items:center;gap:4px}
+.mosquinha{width:1em;height:1em;margin-left:2px;flex:none;filter:drop-shadow(0 5px 0 #0c0818);transform:rotate(8deg)}
+.mosquinha .asa{transform-box:fill-box;transform-origin:50% 100%;animation:bate .14s ease-in-out infinite alternate}
+@keyframes flutua{50%{transform:rotate(-4deg) translateY(-8px)}}
+@keyframes bate{to{transform:scaleY(.45)}}
+.sub{font-weight:700;opacity:.92}
+label.nick{font-size:14px;font-weight:700;margin-top:6px}
+#nick{font:700 16px Manrope,sans-serif;width:min(100%,260px);min-height:46px;padding:10px 16px;border:3px solid #0c0818;border-radius:14px;background:#fff;color:#2b1a12;text-align:center}
 #nick:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 .dica{font-size:13px!important;opacity:.8}
-.rank{width:min(100% - 24px,480px);background:var(--card);border-radius:22px;padding:16px 18px 18px;margin-bottom:28px}
-.rank h2{margin:0 0 4px;font-size:24px;line-height:1.1}
+
+/* ----- tela de quando a mosca morre ----- */
+.placar{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;width:min(100%,340px)}
+.placar div{background:#ffffff14;border-radius:14px;padding:6px 4px}
+.placar b{display:block;font-size:20px;line-height:1.15;color:var(--acc)}
+.placar span{font-size:12px;opacity:.8}
+.placar .total{grid-column:1/-1;background:var(--acc);color:#2b1a12}
+.placar .total b{font:400 38px/1.05 var(--logo);color:#2b1a12}
+.placar .total span{opacity:.85;font-weight:700}
+.novo{color:var(--verde);font-weight:800}
+.top{width:min(100%,340px);text-align:start}
+.top h3{margin:4px 0 6px;font:400 22px/1 var(--logo);letter-spacing:.02em}
+
+/* ----- listas do ranking (na tela de morte e embaixo do jogo) ----- */
+.lista{list-style:none;margin:0;padding:0;display:grid;gap:5px}
+.lista li{display:grid;grid-template-columns:2.4em minmax(0,1fr) auto;gap:10px;align-items:center;padding:6px 12px;border-radius:12px;background:#ffffff12;font-size:15px}
+.lista li:nth-child(-n+3) .pos{color:var(--acc)}
+.lista li.eu{background:var(--acc);color:#2b1a12}
+.lista li.eu .pos{color:#2b1a12}
+.lista li.sep{background:none;padding:0;display:block;text-align:center;line-height:1;opacity:.6;letter-spacing:.3em}
+.lista .pos{font-weight:800}
+.lista .nome{font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lista .pts{font-weight:800}
+.lista .m{font-size:13px;opacity:.75;min-width:4.5em;text-align:end}
+.rank .lista li{grid-template-columns:2.4em minmax(0,1fr) auto auto;padding:8px 12px}
+.rank{width:min(100% - 24px,480px);background:var(--card);border-radius:22px;padding:16px 18px 18px;margin-bottom:28px;box-shadow:0 0 0 4px #0c0818}
+.rank h2{margin:0 0 4px;font:400 28px/1.1 var(--logo)}
 .rank p{margin:0 0 8px;font-size:14px;opacity:.85}
-.rank ol{list-style:none;margin:0;padding:0;display:grid;gap:6px}
-.rank li{display:grid;grid-template-columns:2.4em minmax(0,1fr) auto auto;gap:10px;align-items:center;padding:8px 12px;border-radius:12px;background:#ffffff12;font-size:15px}
-.rank li:nth-child(-n+3) .pos{color:var(--acc)}
-.rank li.eu{background:var(--acc);color:#2b1a12}
-.rank li.eu .pos{color:#2b1a12}
-.rank .pos{font-weight:800}
-.rank .nome{font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.rank .pts{font-weight:800}
-.rank .m{font-size:13px;opacity:.75;min-width:4.5em;text-align:end}
-@media (prefers-reduced-motion:reduce){.ov{transition:none}}
+/* tela pequena (celular): a tela de morte fica mais compacta para caber tudo sem rolar */
+main{container-type:size}
+@container (max-height:620px){
+  #ovOver{gap:6px;padding:12px 14px}
+  #ovOver h2{font-size:38px;-webkit-text-stroke:5px #0c0818;text-shadow:0 4px 0 #0c0818}
+  #ovOver .keys,#oComodo{display:none}
+  .placar{gap:6px}.placar div{padding:3px 4px}.placar b{font-size:17px}.placar .total b{font-size:30px}
+  .top h3{margin:0 0 4px;font-size:19px}
+  #oLista{gap:3px}#oLista li{padding:3px 10px;font-size:14px}
+  #bAgain{min-height:44px;padding:8px 28px}
+}
+@media (prefers-reduced-motion:reduce){.ov{transition:none}.logo,.mosquinha .asa{animation:none}}
 </style>
 </head>
 <body>
-<header>
-  <div>
-    <h1>Gabriel Mosca</h1>
-    <p>Voe longe, desvie dos móveis e coma tudo que der.</p>
-  </div>
-  <div class="stats">
-    <div class="stat"><b id="sPratos">0</b><span>pratos</span></div>
-    <div class="stat"><b id="sMetros">0 m</b><span>distância</span></div>
-    <div class="stat"><b id="sPontos">0</b><span>pontos</span></div>
-    <div class="stat"><b id="sRecorde">0</b><span>recorde</span></div>
-  </div>
-</header>
 <main>
   <canvas id="cv" aria-label="Tela do jogo"></canvas>
   <!-- música de fundo: "Mosca tem que moscar" (Razed & Arthresh) -->
   <audio id="musica" src="musica.mp3" loop preload="auto"></audio>
   <button class="som" id="bSom" type="button"></button>
   <div class="ov" id="ovStart">
-    <h2>Bora voar?</h2>
-    <p>Toque na tela, clique ou aperte <b>espaço</b> para bater as asas. Cada metro voado vale 1 ponto e cada prato vale 10. Quanto mais longe, mais rápido.</p>
-    <p>Atravesse a casa toda: cozinha, sala, quarto e banheiro.</p>
+    <h1 class="logo">
+      <span class="l1">Flappy</span>
+      <span class="l2">Mosca
+        <svg class="mosquinha" viewBox="-30 -38 58 60" aria-hidden="true">
+          <defs><linearGradient id="gMosca" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3fb37a"/><stop offset=".45" stop-color="#1f4f45"/><stop offset="1" stop-color="#141414"/></linearGradient></defs>
+          <ellipse class="asa" cx="-12" cy="-20" rx="9" ry="18" transform="rotate(-30 -12 -20)" fill="#dff4ffcc" stroke="#9fc6dd" stroke-width="1.5"/>
+          <path d="M-8 8l-3 8-4 2M-1 8l-3 8-4 2M6 8l-3 8-4 2" fill="none" stroke="#1b1b1b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+          <ellipse cx="-8" cy="2" rx="15" ry="11" fill="url(#gMosca)"/>
+          <ellipse cx="6" cy="0" rx="9" ry="9" fill="#262626"/>
+          <circle cx="15" cy="1" r="8" fill="#1b1b1b"/>
+          <ellipse cx="17" cy="-4" rx="7" ry="8" transform="rotate(17 17 -4)" fill="#c0281e"/>
+          <ellipse cx="18" cy="-5" rx="4.5" ry="5" transform="rotate(17 18 -5)" fill="#e6402f"/>
+          <circle cx="20" cy="-8" r="2.2" fill="#fff"/>
+          <path d="M20 6l4 5" stroke="#1b1b1b" stroke-width="3" stroke-linecap="round"/>
+          <ellipse class="asa" cx="-6" cy="-22" rx="9" ry="19" transform="rotate(-14 -6 -22)" fill="#eefaffcc" stroke="#9fc6dd" stroke-width="1.5"/>
+        </svg>
+      </span>
+    </h1>
+    <p class="sub">Voe pela casa, desvie dos móveis e coma tudo que der.</p>
     <label class="nick" for="nick">Seu apelido no ranking</label>
     <input id="nick" maxlength="16" autocomplete="nickname" spellcheck="false" placeholder="ex.: Gabriel">
     <p class="dica" id="nickDica">De 2 a 16 letras ou números.</p>
     <button id="bStart">Jogar</button>
+    <p class="keys">Toque, clique ou aperte <b>espaço</b> para bater as asas.<br>Prato vale 10 pontos. O desenho raro vale 67.</p>
   </div>
   <div class="ov" id="ovOver" hidden>
     <h2>Splat!</h2>
-    <p class="big" id="oResumo"></p>
-    <p id="oDetalhe"></p>
     <p id="oComodo"></p>
-    <p id="oRecorde"></p>
-    <p id="oRank"></p>
+    <div class="placar">
+      <div class="total"><b id="oPontos">0</b><span>pontos</span></div>
+      <div><b id="oMetros">0 m</b><span>distância</span></div>
+      <div><b id="oPratos">0</b><span id="oPratosTxt">pratos</span></div>
+      <div><b id="oRecorde">0</b><span>recorde</span></div>
+    </div>
+    <p class="novo" id="oNovo" hidden>Novo recorde!</p>
+    <div class="top">
+      <h3>Top 5</h3>
+      <p class="dica" id="oRank"></p>
+      <ol class="lista" id="oLista"></ol>
+    </div>
     <button id="bAgain">Jogar de novo</button>
     <p class="keys">ou aperte espaço</p>
   </div>
@@ -96,7 +141,7 @@ label.nick{font-size:15px;font-weight:700;margin-top:4px}
 <section class="rank" aria-labelledby="tRank">
   <h2 id="tRank">Ranking</h2>
   <p id="rStatus">Carregando…</p>
-  <ol id="rLista"></ol>
+  <ol class="lista" id="rLista"></ol>
 </section>
 
 <script>
@@ -108,7 +153,7 @@ const reduz = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 // ---------- recorde salvo ----------
 let recorde = 0;
-const boot = d => { recorde = d?.recordeV3 | 0; try { recorde = Math.max(recorde, +localStorage.getItem('gabriel-mosca-recorde-v3') || 0) } catch (e) {} ; $('sRecorde').textContent = recorde };
+const boot = d => { recorde = d?.recordeV3 | 0; try { recorde = Math.max(recorde, +localStorage.getItem('gabriel-mosca-recorde-v3') || 0) } catch (e) {} };
 window.claude?.hot?.ready ? window.claude.hot.ready(boot) : boot(window.claude?.hot?.data ?? {});
 window.claude?.hot?.snapshot?.(() => ({ recordeV3: recorde }));
 function salvaRecorde() { try { localStorage.setItem('gabriel-mosca-recorde-v3', recorde) } catch (e) {} }
@@ -163,37 +208,71 @@ $('nick').addEventListener('input', () => {
 });
 const cabecalhos = () => ({ apikey: RANKING.chave, Authorization: 'Bearer ' + RANKING.chave, 'Content-Type': 'application/json' });
 
+const BASE = () => `${RANKING.url}/rest/v1/ranking`;
+async function pega(url, extra = {}) {
+  const r = await fetch(url, { headers: { ...cabecalhos(), ...extra } });
+  if (!r.ok) throw new Error(r.status);
+  return r;
+}
+// Uma linha do ranking. Os apelidos vêm de outras pessoas: entram como texto (textContent), nunca como HTML.
+function linhaRanking(pos, l, comMetros) {
+  const li = document.createElement('li');
+  if (String(l.nick).toLowerCase() === nickAtual().toLowerCase()) li.className = 'eu';
+  const partes = [['pos', `${pos}º`], ['nome', l.nick], ['pts', `${l.pontos} pts`]];
+  if (comMetros) partes.push(['m', `${l.metros} m`]);
+  for (const [cls, txt] of partes) { const sp = document.createElement('span'); sp.className = cls; sp.textContent = txt; li.append(sp) }
+  return li;
+}
+
+// Ranking embaixo do jogo: os 10 melhores.
 async function carregaRanking() {
   if (!rankingLigado()) { $('rStatus').textContent = 'O ranking online liga quando o jogo estiver na internet, ligado ao banco de dados.'; return }
   try {
-    const r = await fetch(`${RANKING.url}/rest/v1/ranking?select=nick,pontos,metros&order=pontos.desc,atualizado_em.asc&limit=10`, { headers: cabecalhos() });
-    if (!r.ok) throw new Error(r.status);
-    desenhaRanking(await r.json());
+    const lista = await (await pega(`${BASE()}?select=nick,pontos,metros&order=pontos.desc,atualizado_em.asc&limit=10`)).json();
+    $('rLista').replaceChildren(...lista.map((l, i) => linhaRanking(i + 1, l, true)));
+    $('rStatus').textContent = lista.length ? 'Os 10 melhores. Vale o melhor resultado de cada apelido.' : 'Ninguém no ranking ainda. Seja o primeiro!';
   } catch (e) { $('rStatus').textContent = 'Não deu para carregar o ranking agora.' }
 }
-// Os apelidos vêm de outras pessoas: entram como texto (textContent), nunca como HTML.
-function desenhaRanking(lista) {
-  const eu = nickAtual().toLowerCase(), ol = $('rLista');
-  ol.replaceChildren(...lista.map((l, i) => {
-    const li = document.createElement('li');
-    if (String(l.nick).toLowerCase() === eu) li.className = 'eu';
-    for (const [cls, txt] of [['pos', `${i + 1}º`], ['nome', l.nick], ['pts', `${l.pontos} pts`], ['m', `${l.metros} m`]]) {
-      const sp = document.createElement('span'); sp.className = cls; sp.textContent = txt; li.append(sp);
+
+// Tela de quando a mosca morre: o top 5 e, se você não estiver nele, a sua posição logo abaixo.
+async function mostraTop5() {
+  const ol = $('oLista'), n = nickAtual();
+  try {
+    const top = await (await pega(`${BASE()}?select=nick,pontos,metros&order=pontos.desc,atualizado_em.asc&limit=5`)).json();
+    const linhas = top.map((l, i) => linhaRanking(i + 1, l));
+    const estouNoTop = top.some(l => String(l.nick).toLowerCase() === n.toLowerCase());
+    if (!top.length) $('oRank').textContent = 'Ninguém no ranking ainda.';
+    if (NICK_OK.test(n) && !estouNoTop) {
+      // procura a sua linha (o apelido não liga para maiúsculas; o "_" é escapado para não virar curinga)
+      const eu = (await (await pega(`${BASE()}?select=nick,pontos,metros,atualizado_em&nick=ilike.${encodeURIComponent(n.replace(/[\\_%]/g, '\\$&'))}&limit=1`)).json())[0];
+      if (eu) {
+        // sua posição = quantos estão na sua frente + 1. Na frente fica quem tem mais pontos,
+        // ou os mesmos pontos mas chegou antes. O banco só devolve a contagem (count=exact).
+        const naFrente = `or=(pontos.gt.${eu.pontos},and(pontos.eq.${eu.pontos},atualizado_em.lt."${eu.atualizado_em}"))`;
+        const r = await pega(`${BASE()}?select=nick&${encodeURI(naFrente).replace(/\+/g, '%2B')}`, { Prefer: 'count=exact', Range: '0-0' });
+        const total = +(r.headers.get('Content-Range') || '').split('/')[1];
+        if (Number.isFinite(total)) {
+          const sep = document.createElement('li'); sep.className = 'sep'; sep.textContent = '···';
+          linhas.push(sep, linhaRanking(total + 1, eu));
+        }
+      }
     }
-    return li;
-  }));
-  $('rStatus').textContent = lista.length ? 'Os 10 melhores. Vale o melhor resultado de cada apelido.' : 'Ninguém no ranking ainda. Seja o primeiro!';
+    ol.replaceChildren(...linhas);
+  } catch (e) { $('oRank').textContent = 'Não deu para carregar o ranking agora.' }
 }
+
 async function enviaPontos(p) {
   const n = nickAtual();
-  if (!rankingLigado()) { $('oRank').textContent = ''; return }
-  if (!NICK_OK.test(n)) { $('oRank').textContent = 'Coloque um apelido na tela inicial para entrar no ranking.'; return }
+  $('oLista').replaceChildren();
+  if (!rankingLigado()) { $('oRank').textContent = 'O ranking online ainda não foi ligado.'; return }
+  if (!NICK_OK.test(n)) { $('oRank').textContent = 'Coloque um apelido na tela inicial para entrar no ranking.'; mostraTop5(); return }
   $('oRank').textContent = 'Salvando no ranking…';
   try {
     const r = await fetch(`${RANKING.url}/rest/v1/rpc/registra_pontos`, { method: 'POST', headers: cabecalhos(),
       body: JSON.stringify({ p_nick: n, p_pontos: p, p_metros: metros(), p_pratos: nPratos }) });
     if (!r.ok) throw new Error(r.status);
-    $('oRank').textContent = `Ranking atualizado, ${n}!`;
+    $('oRank').textContent = '';
+    await mostraTop5();
     carregaRanking();
   } catch (e) { $('oRank').textContent = 'Não deu para salvar no ranking (sem internet?).' }
 }
@@ -337,7 +416,7 @@ function fundoBanheiro() {
 function rr(g, x, y, w, h, r) { g.beginPath(); g.roundRect ? g.roundRect(x, y, w, h, r) : g.rect(x, y, w, h) }
 
 // ---------- estado do jogo ----------
-let modo = 'inicio', mosca, moveis, pratos, efeitos, vel, distProx, nPratos, distancia, metrosMostrados, fundoX, t = 0, morreuEm = 0, tremor = 0;
+let modo = 'inicio', mosca, moveis, pratos, efeitos, vel, distProx, nPratos, distancia, fundoX, t = 0, morreuEm = 0, tremor = 0;
 // rastro: os pontos por onde a mosca passou. Como a casa anda para a esquerda,
 // cada ponto também anda para a esquerda, e a linha fica desenhada atrás da mosca.
 let rastro = [];
@@ -360,18 +439,11 @@ const COMIDAS = ['macarrao', 'pizza', 'bolo', 'burger', 'salada'];
 function zera() {
   mosca = { x: 140, y: H / 2 - 40, vy: 0, r: 17, asa: 0 };
   moveis = []; pratos = []; efeitos = []; rastro = [];
-  vel = VEL_INICIAL; distProx = 140; nPratos = 0; nRabiscos = 0; nCriados = 0; distancia = 0; metrosMostrados = 0; fundoX = 0;
+  vel = VEL_INICIAL; distProx = 140; nPratos = 0; nRabiscos = 0; nCriados = 0; distancia = 0; fundoX = 0;
   comodo = comodoAntes = 0; mistura = 1; ultimoCima = ultimoBaixo = undefined;
-  atualizaPlacar();
 }
 function metros() { return Math.floor(distancia / PX_POR_METRO) }
 function pontos() { return metros() + nPratos * PONTOS_PRATO + nRabiscos * PONTOS_RABISCO }
-function atualizaPlacar() {
-  $('sPratos').textContent = nPratos;
-  $('sMetros').textContent = metros() + ' m';
-  $('sPontos').textContent = pontos();
-  $('sRecorde').textContent = recorde;
-}
 zera();
 
 // ===== CATÁLOGO DE MÓVEIS =====
@@ -452,13 +524,26 @@ function novoMovel() {
   nCriados++;
   const verde = nCriados % MOVEL_VERDE_A_CADA === 0;
   moveis.push({ cx, meio, vao, w, cima, baixo, passou: false, verde, cor: CORES[Math.random() * 4 | 0], semente: Math.random() * 1000 });
+  // desenho especial: sempre num lugar arriscado, sorteado entre três tipos:
+  //  - 'borda': grudado na beira do móvel de cima ou de baixo, dentro do buraco (passa raspando);
+  //  - 'teto':  no espaço entre este móvel e o próximo, lá em cima, perto do teto;
+  //  - 'chao':  no espaço entre os móveis, lá embaixo, quase encostando no chão.
+  // Nos dois últimos, depois de pegar, a mosca precisa correr para acertar o próximo buraco.
+  let rabiscoBorda = false, rabiscoEntre = false;
   if (Math.random() < CHANCE_RABISCO) {
-    // desenho especial: fica grudado na borda do móvel de cima ou de baixo, dentro do buraco.
-    // Para pegar, a mosca tem que passar raspando no móvel (é arriscado de propósito).
-    const y = Math.random() < .5 ? hCima + 6 : CHAO - hBaixo - 6;
-    pratos.push({ x: cx, y, tipo: 'rabisco', pega: false, fase: Math.random() * 6 });
-  } else if (Math.random() < .75) pratos.push({ x: cx, y: meio, tipo: pick(), pega: false, fase: Math.random() * 6 });
-  if (Math.random() < .45) {
+    const lugar = ['borda', 'teto', 'chao'][Math.random() * 3 | 0];
+    if (lugar === 'borda') {
+      rabiscoBorda = true;
+      const y = Math.random() < .5 ? hCima + 6 : CHAO - hBaixo - 6;
+      pratos.push({ x: cx, y, tipo: 'rabisco', pega: false, fase: Math.random() * 6 });
+    } else {
+      rabiscoEntre = true;
+      const y = lugar === 'teto' ? rnd(70, 110) : rnd(CHAO - 75, CHAO - 45);
+      pratos.push({ x: cx + w / 2 + 95, y, tipo: 'rabisco', pega: false, fase: Math.random() * 6 });
+    }
+  }
+  if (!rabiscoBorda && Math.random() < .75) pratos.push({ x: cx, y: meio, tipo: pick(), pega: false, fase: Math.random() * 6 });
+  if (!rabiscoEntre && Math.random() < .45) {
     const y = Math.max(110, Math.min(CHAO - 60, meio + (Math.random() - .5) * 240));
     pratos.push({ x: cx + w / 2 + 95, y, tipo: pick(), pega: false, fase: Math.random() * 6 });
   }
@@ -504,10 +589,13 @@ function morre() {
   bip(300, 60, .4, 'sawtooth', .06);
   const p = pontos(), novo = p > recorde;
   if (novo) { recorde = p; salvaRecorde() }
-  atualizaPlacar();
-  $('oResumo').textContent = `${p} pontos`;
-  $('oDetalhe').textContent = `${metros()} m voados · ${nPratos} ${nPratos === 1 ? 'prato' : 'pratos'}` + (nRabiscos ? ` · ${nRabiscos} ${nRabiscos === 1 ? 'desenho especial' : 'desenhos especiais'}` : '');
-  $('oRecorde').textContent = novo && p > 0 ? 'Novo recorde!' : `Recorde: ${recorde} pontos`;
+  // as informações da partida aparecem só agora, na tela de quando a mosca morre
+  $('oPontos').textContent = p;
+  $('oMetros').textContent = metros() + ' m';
+  $('oPratos').textContent = nPratos + (nRabiscos ? ` + ${nRabiscos}` : '');
+  $('oPratosTxt').textContent = nRabiscos ? 'pratos + desenhos' : nPratos === 1 ? 'prato' : 'pratos';
+  $('oRecorde').textContent = recorde;
+  $('oNovo').hidden = !(novo && p > 0);
   const voltas = Math.floor(metros() / (METROS_POR_COMODO * COMODOS.length));
   $('oComodo').textContent = `Caiu ${['na cozinha', 'na sala', 'no quarto', 'no banheiro'][comodo]}` + (voltas ? ` (volta ${voltas + 1})` : '');
   enviaPontos(p);
@@ -547,7 +635,6 @@ function atualiza(dt) {
   const dx = vel * dt;
   fundoX += dx * .25; distancia += dx;
   andaRastro(dx);
-  if (metros() !== metrosMostrados) { metrosMostrados = metros(); atualizaPlacar() }
   trocaComodo(Math.floor(metros() / METROS_POR_COMODO) % COMODOS.length);
   distProx -= dx;
   // o espaço até o próximo móvel depende da largura deste (móvel largo = mais espaço)
@@ -565,12 +652,12 @@ function atualiza(dt) {
       c.pega = true;
       if (c.tipo === 'rabisco') {
         // desenho especial: 67 pontos, mais faíscas (amarelas e verdes) e um som mais comprido
-        nRabiscos++; atualizaPlacar();
+        nRabiscos++;
         efeitos.push({ x: c.x, y: c.y, t: 0, dur: 1.2, txt: '+' + PONTOS_RABISCO, grande: true });
         for (let i = 0; i < 24; i++) efeitos.push({ x: c.x, y: c.y, t: 0, dur: .8, cor: i % 2 ? '#2ef59a' : '#ffd23f', vx: Math.cos(i / 24 * 6.28) * (180 + i % 3 * 60), vy: Math.sin(i / 24 * 6.28) * (180 + i % 3 * 60) });
         [660, 880, 1100, 1320].forEach((f, i) => setTimeout(() => bip(f, f * 1.5, .12, 'square', .045), i * 70));
       } else {
-        nPratos++; atualizaPlacar();
+        nPratos++;
         efeitos.push({ x: c.x, y: c.y, t: 0, dur: .8, txt: '+' + PONTOS_PRATO });
         for (let i = 0; i < 10; i++) efeitos.push({ x: c.x, y: c.y, t: 0, dur: .5, vx: Math.cos(i / 10 * 6.28) * 160, vy: Math.sin(i / 10 * 6.28) * 160 });
         bip(880, 1760, .12, 'square', .04); setTimeout(() => bip(1320, 2400, .1, 'square', .03), 70);
