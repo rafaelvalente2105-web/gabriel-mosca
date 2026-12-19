@@ -342,8 +342,8 @@ let modo = 'inicio', mosca, moveis, pratos, efeitos, vel, distProx, nPratos, dis
 // cada ponto também anda para a esquerda, e a linha fica desenhada atrás da mosca.
 let rastro = [];
 let nRabiscos = 0, nCriados = 0;  // desenhos especiais pegos e móveis criados na partida
-// cômodo atual, o anterior (para a transição), quanto do fundo novo já apareceu, aviso na tela, móveis criados
-let comodo = 0, comodoAntes = 0, mistura = 1, aviso = null, ultimoCima, ultimoBaixo;
+// cômodo atual, o anterior (para a transição), quanto do fundo novo já apareceu, últimos móveis sorteados
+let comodo = 0, comodoAntes = 0, mistura = 1, ultimoCima, ultimoBaixo;
 // ===== REGRAS DE PONTUAÇÃO E DIFICULDADE =====
 // Igual ao jogo do dinossauro do Google: o placar conta a distância voada.
 // 50 pixels andados = 1 metro. Antes eram 20: agora o placar sobe 2,5x mais devagar
@@ -351,7 +351,7 @@ let comodo = 0, comodoAntes = 0, mistura = 1, aviso = null, ultimoCima, ultimoBa
 const PX_POR_METRO = 50;
 const PONTOS_PRATO = 10;        // cada prato soma 10 pontos (1 metro = 1 ponto)
 const PONTOS_RABISCO = 67;      // o desenho especial vale 67 pontos
-const CHANCE_RABISCO = .042;    // 4,2% dos móveis trazem o desenho especial (1 a cada ~24 móveis; antes era o dobro)
+const CHANCE_RABISCO = .055;    // 5,5% dos móveis trazem o desenho especial (1 a cada ~18 móveis)
 const MOVEL_VERDE_A_CADA = 30;  // a cada 30 móveis, um vem com o contorno verde do desenho
 const METROS_POR_COMODO = 200;  // a cada 200 m a mosca entra no próximo cômodo
 const VEL_INICIAL = 170, VEL_MAXIMA = 380; // pixels por segundo
@@ -361,7 +361,7 @@ function zera() {
   mosca = { x: 140, y: H / 2 - 40, vy: 0, r: 17, asa: 0 };
   moveis = []; pratos = []; efeitos = []; rastro = [];
   vel = VEL_INICIAL; distProx = 140; nPratos = 0; nRabiscos = 0; nCriados = 0; distancia = 0; metrosMostrados = 0; fundoX = 0;
-  comodo = comodoAntes = 0; mistura = 1; aviso = null; ultimoCima = ultimoBaixo = undefined;
+  comodo = comodoAntes = 0; mistura = 1; ultimoCima = ultimoBaixo = undefined;
   atualizaPlacar();
 }
 function metros() { return Math.floor(distancia / PX_POR_METRO) }
@@ -430,14 +430,11 @@ function escolhe(catalogo, lista, h, anterior) {
   return ops[0];
 }
 
-// Troca o cômodo: o fundo novo aparece por cima do antigo aos poucos (mistura de 0 a 1)
-// e um aviso grande com o nome do cômodo aparece na tela.
+// Troca o cômodo: o fundo novo aparece por cima do antigo aos poucos (mistura de 0 a 1).
+// Sem aviso, sem nome e sem som: o cenário só muda.
 function trocaComodo(i) {
   if (i === comodo) return;
   comodoAntes = comodo; comodo = i; mistura = 0;
-  const volta = Math.floor(metros() / (METROS_POR_COMODO * COMODOS.length)) + 1;
-  aviso = { texto: COMODOS[i].nome, sub: volta > 1 ? `volta ${volta}` : `cômodo ${i + 1} de ${COMODOS.length}`, t: 0 };
-  bip(523, 523, .12, 'triangle', .05); setTimeout(() => bip(784, 784, .18, 'triangle', .05), 120);
 }
 
 
@@ -499,7 +496,6 @@ function bate() {
 }
 function comeca() {
   zera(); modo = 'jogando'; tocaMusica();
-  aviso = { texto: COMODOS[0].nome, sub: `cômodo 1 de ${COMODOS.length}`, t: 0 };
   $('ovStart').hidden = true; $('ovOver').hidden = true;
 }
 function morre() {
@@ -532,9 +528,8 @@ addEventListener('keydown', e => {
 function atualiza(dt) {
   t += dt;
   mosca.asa += dt * (modo === 'fim' ? 0 : 38);
-  // transição de cômodo: o fundo novo leva 1,5 s para aparecer; o aviso dura 2,4 s
+  // transição de cômodo: o fundo novo leva 1,5 s para aparecer
   if (mistura < 1) mistura = Math.min(1, mistura + dt / 1.5);
-  if (aviso && (aviso.t += dt) > 2.4) aviso = null;
   if (modo === 'inicio') { mosca.y = H / 2 - 40 + Math.sin(t * 3) * 14; fundoX += 20 * dt; andaRastro(150 * dt); return }
   if (modo === 'fim') {
     if (mosca.y < CHAO - mosca.r) { mosca.vy += 1600 * dt; mosca.y = Math.min(CHAO - mosca.r, mosca.y + mosca.vy * dt) }
@@ -1152,20 +1147,6 @@ function desenha() {
   // placar grande durante o jogo
   if (modo === 'jogando') {
     textoContorno(pontos(), W / 2, 80, 54);
-    // em que cômodo estamos (sem barra de progresso: a troca de cômodo é surpresa)
-    ctx.textAlign = 'left'; ctx.font = '800 17px Manrope, sans-serif';
-    const larg = ctx.measureText(COMODOS[comodo].nome).width + 24;
-    ctx.fillStyle = '#2b1a12cc'; rr(ctx, 12, 14, larg, 34, 12); ctx.fill();
-    ctx.fillStyle = '#fff'; ctx.fillText(COMODOS[comodo].nome, 24, 37);
-  }
-  // aviso grande quando entra num cômodo novo: aparece, fica e some
-  if (aviso) {
-    const k = aviso.t, a = Math.min(1, k / .3, (2.4 - k) / .5);
-    ctx.globalAlpha = Math.max(0, a);
-    const y = 250 - (1 - Math.min(1, k / .3)) * 20;
-    textoContorno(aviso.texto, W / 2, y, 58, '#ffd23f');
-    textoContorno(aviso.sub, W / 2, y + 36, 20);
-    ctx.globalAlpha = 1;
   }
 }
 
