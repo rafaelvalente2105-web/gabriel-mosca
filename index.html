@@ -88,6 +88,10 @@ main{container-type:size}
   .top h3{margin:0 0 4px;font-size:19px}
   #oLista{gap:3px}#oLista li{padding:3px 10px;font-size:14px}
   #bAgain{min-height:44px;padding:8px 28px}
+  #ovStart{gap:6px;padding:14px 16px}
+  .logo{margin:0}.logo .l1{font-size:36px}.logo .l2{font-size:54px}
+  #ovStart .sub{font-size:14px}#ovStart .keys{font-size:12px!important;line-height:1.4}
+  #nick{min-height:42px}
 }
 @media (prefers-reduced-motion:reduce){.ov{transition:none}.logo,.mosquinha .asa{animation:none}}
 </style>
@@ -125,7 +129,7 @@ main{container-type:size}
     </div>
     <p class="nickFixo" id="nickFixo" hidden>Jogando como <b id="nickNome"></b></p>
     <button id="bStart">Jogar</button>
-    <p class="keys">Toque, clique ou aperte <b>espaço</b> para bater as asas.<br>Prato vale 10 pontos. O desenho raro vale 67.</p>
+    <p class="keys">Toque, clique ou aperte <b>espaço</b> para bater as asas.<br>Prato vale 10 pontos. O desenho raro vale 67.<br>Ímã puxa a comida, bolha aguenta uma batida. Fuja do spray!</p>
   </div>
   <div class="ov" id="ovOver" hidden>
     <h2>Splat!</h2>
@@ -494,6 +498,9 @@ let modo = 'inicio', mosca, moveis, pratos, efeitos, vel, distProx, nPratos, dis
 // cada ponto também anda para a esquerda, e a linha fica desenhada atrás da mosca.
 let rastro = [];
 let nRabiscos = 0, nCriados = 0;  // desenhos especiais pegos e móveis criados na partida
+// poderes e inimigo: tempo de ímã que falta, se tem bolha, tempo de "piscando" depois de estourar,
+// o spray de inseticida (ou null) e as nuvens de veneno que ele atirou
+let imaT = 0, bolha = false, invul = 0, spray = null, nuvens = [], proxSpray = 0;
 // cômodo atual, o anterior (para a transição), quanto do fundo novo já apareceu, últimos móveis sorteados
 let comodo = 0, comodoAntes = 0, mistura = 1, ultimoCima, ultimoBaixo;
 // ===== REGRAS DE PONTUAÇÃO E DIFICULDADE =====
@@ -505,6 +512,16 @@ const PONTOS_PRATO = 10;        // cada prato soma 10 pontos (1 metro = 1 ponto)
 const PONTOS_RABISCO = 67;      // o desenho especial vale 67 pontos
 const CHANCE_RABISCO = .055;    // 5,5% dos móveis trazem o desenho especial (1 a cada ~18 móveis)
 const MOVEL_VERDE_A_CADA = 30;  // a cada 30 móveis, um vem com o contorno verde do desenho
+// ----- itens especiais -----
+const CHANCE_PODER = .08;       // 8% dos móveis trazem um item especial (ímã ou bolha) logo depois deles
+const IMA_TEMPO = 8;            // o ímã dura 8 segundos
+const IMA_RAIO = 240;           // e puxa comida e desenhos que estejam a até 240 px da mosca
+const IMA_FORCA = 620;          // velocidade com que o ímã puxa (px por segundo)
+const INVUL_TEMPO = 1.2;        // depois que a bolha estoura, 1,2 s piscando sem poder morrer
+// ----- inimigo: spray de inseticida -----
+const SPRAY_DESDE = 120;        // aparece a partir de 120 m
+const SPRAY_INTERVALO = [11, 17]; // segundos entre um spray e outro (diminui com a distância)
+const SPRAY_TIROS = 3;          // cada spray atira 3 nuvens de veneno
 const METROS_POR_COMODO = 200;  // a cada 200 m a mosca entra no próximo cômodo
 const VEL_INICIAL = 170, VEL_MAXIMA = 380; // pixels por segundo
 const COMIDAS = ['macarrao', 'pizza', 'bolo', 'burger', 'salada'];
@@ -514,6 +531,7 @@ function zera() {
   moveis = []; pratos = []; efeitos = []; rastro = [];
   vel = VEL_INICIAL; distProx = 140; nPratos = 0; nRabiscos = 0; nCriados = 0; distancia = 0; fundoX = 0;
   comodo = comodoAntes = 0; mistura = 1; ultimoCima = ultimoBaixo = undefined;
+  imaT = 0; bolha = false; invul = 0; spray = null; nuvens = []; proxSpray = SPRAY_INTERVALO[0] + Math.random() * (SPRAY_INTERVALO[1] - SPRAY_INTERVALO[0]);
 }
 function metros() { return Math.floor(distancia / PX_POR_METRO) }
 function pontos() { return metros() + nPratos * PONTOS_PRATO + nRabiscos * PONTOS_RABISCO }
@@ -616,7 +634,10 @@ function novoMovel() {
     }
   }
   if (!rabiscoBorda && Math.random() < .75) pratos.push({ x: cx, y: meio, tipo: pick(), pega: false, fase: Math.random() * 6 });
-  if (!rabiscoEntre && Math.random() < .45) {
+  // item especial (ímã ou bolha): no espaço entre este móvel e o próximo, numa altura do meio
+  if (!rabiscoEntre && metros() > 20 && Math.random() < CHANCE_PODER) {
+    pratos.push({ x: cx + w / 2 + 95, y: rnd(200, CHAO - 200), tipo: Math.random() < .5 ? 'ima' : 'bolha', pega: false, fase: Math.random() * 6 });
+  } else if (!rabiscoEntre && Math.random() < .45) {
     const y = Math.max(110, Math.min(CHAO - 60, meio + (Math.random() - .5) * 240));
     pratos.push({ x: cx + w / 2 + 95, y, tipo: pick(), pega: false, fase: Math.random() * 6 });
   }
@@ -657,7 +678,7 @@ function comeca() {
   zera(); modo = 'jogando'; tocaMusica();
   $('ovStart').hidden = true; $('ovOver').hidden = true;
 }
-function morre() {
+function morre(causa) {
   if (modo !== 'jogando') return;
   modo = 'fim'; morreuEm = performance.now(); tremor = reduz ? 0 : 12;
   bip(300, 60, .4, 'sawtooth', .06);
@@ -671,7 +692,7 @@ function morre() {
   $('oRecorde').textContent = recorde;
   $('oNovo').hidden = !(novo && p > 0);
   const voltas = Math.floor(metros() / (METROS_POR_COMODO * COMODOS.length));
-  $('oComodo').textContent = `Caiu ${['na cozinha', 'na sala', 'no quarto', 'no banheiro'][comodo]}` + (voltas ? ` (volta ${voltas + 1})` : '');
+  $('oComodo').textContent = `${causa === 'spray' ? 'O spray te pegou' : 'Caiu'} ${['na cozinha', 'na sala', 'no quarto', 'no banheiro'][comodo]}` + (voltas ? ` (volta ${voltas + 1})` : '');
   enviaPontos(p);
   setTimeout(() => { $('ovOver').hidden = false; $('bAgain').focus({ preventScroll: true }) }, 550);
 }
@@ -704,7 +725,13 @@ function atualiza(dt) {
   mosca.vy = Math.min(mosca.vy + 1500 * dt, 620);
   mosca.y += mosca.vy * dt;
   if (mosca.y < mosca.r) { mosca.y = mosca.r; mosca.vy = 0 }
-  if (mosca.y > CHAO - mosca.r) { mosca.y = CHAO - mosca.r; morre() }
+  if (mosca.y > CHAO - mosca.r) {
+    mosca.y = CHAO - mosca.r;
+    // com bolha (ou piscando logo depois dela), o chão dá um pulo em vez de matar
+    if (bolha || invul > 0) { if (bolha) estouraBolha(); mosca.vy = -520 } else morre();
+  }
+  if (imaT > 0) imaT = Math.max(0, imaT - dt);
+  if (invul > 0) invul = Math.max(0, invul - dt);
 
   const dx = vel * dt;
   fundoX += dx * .25; distancia += dx;
@@ -716,15 +743,23 @@ function atualiza(dt) {
 
   for (const p of moveis) {
     p.cx -= dx;
-    if (caixas(p).some(c => bateRet(...c))) morre();
+    if (caixas(p).some(c => bateRet(...c))) bateu();
   }
   moveis = moveis.filter(p => p.cx + p.w / 2 > -40);
 
   for (const c of pratos) {
     c.x -= dx;
+    // ímã ligado: comida e desenho perto da mosca voam até ela
+    c.puxado = false;
+    if (imaT > 0 && !c.pega && c.tipo !== 'ima' && c.tipo !== 'bolha') {
+      const ax = mosca.x - c.x, ay = mosca.y - c.y, d = Math.hypot(ax, ay);
+      if (d < IMA_RAIO && d > 1) { const passo = Math.min(d, IMA_FORCA * dt); c.x += ax / d * passo; c.y += ay / d * passo; c.puxado = true }
+    }
     if (!c.pega && Math.hypot(c.x - mosca.x, c.y + Math.sin(t * 3 + c.fase) * 6 - mosca.y) < mosca.r + 28) {
       c.pega = true;
-      if (c.tipo === 'rabisco') {
+      if (c.tipo === 'ima' || c.tipo === 'bolha') {
+        pegaPoder(c);
+      } else if (c.tipo === 'rabisco') {
         // desenho especial: 67 pontos, mais faíscas (amarelas e verdes) e um som mais comprido
         nRabiscos++;
         efeitos.push({ x: c.x, y: c.y, t: 0, dur: 1.2, txt: '+' + PONTOS_RABISCO, grande: true });
@@ -739,7 +774,60 @@ function atualiza(dt) {
     }
   }
   pratos = pratos.filter(c => c.x > -60 && !c.pega);
+  atualizaSpray(dt);
   efeitos.forEach(f => f.t += dt); efeitos = efeitos.filter(f => f.t < f.dur);
+}
+
+// ---------- itens especiais ----------
+function pegaPoder(c) {
+  if (c.tipo === 'ima') { imaT = IMA_TEMPO; efeitos.push({ x: c.x, y: c.y, t: 0, dur: 1, txt: 'ÍMÃ!', grande: true }) }
+  else { bolha = true; efeitos.push({ x: c.x, y: c.y, t: 0, dur: 1, txt: 'BOLHA!', grande: true }) }
+  for (let i = 0; i < 16; i++) efeitos.push({ x: c.x, y: c.y, t: 0, dur: .6, cor: c.tipo === 'ima' ? '#ff5a4a' : '#9fe8ff', vx: Math.cos(i / 16 * 6.28) * 200, vy: Math.sin(i / 16 * 6.28) * 200 });
+  [520, 780, 1040].forEach((f, i) => setTimeout(() => bip(f, f * 1.3, .1, 'triangle', .05), i * 60));
+}
+// bateu num móvel ou numa nuvem de veneno: a bolha segura a batida; sem bolha, morre
+function bateu(causa) {
+  if (invul > 0) return;
+  if (bolha) { estouraBolha(); return }
+  morre(causa);
+}
+function estouraBolha() {
+  bolha = false; invul = INVUL_TEMPO;
+  // animação de estouro: anel crescendo, gotinhas para todo lado e um "POP!"
+  efeitos.push({ x: mosca.x, y: mosca.y, t: 0, dur: .45, anel: true });
+  efeitos.push({ x: mosca.x, y: mosca.y, t: 0, dur: .8, txt: 'POP!' });
+  for (let i = 0; i < 18; i++) { const a = i / 18 * 6.28, v = 220 + (i % 3) * 70; efeitos.push({ x: mosca.x + Math.cos(a) * 30, y: mosca.y + Math.sin(a) * 30, t: 0, dur: .5, cor: i % 2 ? '#bff3ff' : '#ffffff', vx: Math.cos(a) * v, vy: Math.sin(a) * v }) }
+  bip(1400, 300, .12, 'square', .05); setTimeout(() => bip(600, 200, .1, 'triangle', .04), 50);
+  tremor = reduz ? 0 : 5;
+}
+
+// ---------- inimigo: spray de inseticida ----------
+// Entra pela direita, segue a altura da mosca devagar e atira 3 nuvens de veneno mirando nela.
+// Antes de cada tiro aparece uma linha de mira vermelha, para dar tempo de desviar.
+function atualizaSpray(dt) {
+  tremor = Math.max(0, tremor - dt * 30);
+  if (!spray && metros() >= SPRAY_DESDE && (proxSpray -= dt) <= 0) {
+    spray = { x: W + 60, y: Math.max(130, Math.min(CHAO - 130, mosca.y)), estado: 'entra', tiros: 0, espera: 1.1 };
+  }
+  if (spray) {
+    const s = spray;
+    if (s.estado === 'entra') { s.x += (W - 52 - s.x) * Math.min(1, dt * 4); if (s.x < W - 50) s.estado = 'mira' }
+    else if (s.estado === 'mira') {
+      s.y += (Math.max(110, Math.min(CHAO - 110, mosca.y)) - s.y) * Math.min(1, dt * 1.4);
+      if ((s.espera -= dt) <= 0) {
+        const bx = s.x - 30, by = s.y - 40, a = Math.atan2(mosca.y - by, mosca.x - bx), v = 300 + vel * .35;
+        nuvens.push({ x: bx, y: by, vx: Math.cos(a) * v, vy: Math.sin(a) * v, r: 14, t: 0 });
+        for (let i = 0; i < 8; i++) efeitos.push({ x: bx, y: by, t: 0, dur: .4, cor: '#b6f06a', vx: Math.cos(a + (Math.random() - .5)) * 160, vy: Math.sin(a + (Math.random() - .5)) * 160 });
+        bip(260, 90, .25, 'sawtooth', .035);
+        if (++s.tiros >= SPRAY_TIROS) s.estado = 'sai'; else s.espera = 1.0;
+      }
+    } else { s.x += 260 * dt; s.y -= 120 * dt; if (s.x > W + 80) { spray = null; proxSpray = rnd(...SPRAY_INTERVALO) * Math.max(.6, 1 - metros() / 3000) } }
+  }
+  for (const n of nuvens) {
+    n.x += n.vx * dt; n.y += n.vy * dt; n.t += dt; n.r = Math.min(26, n.r + dt * 14);
+    if (Math.hypot(n.x - mosca.x, n.y - mosca.y) < n.r * .8 + mosca.r - 4) { n.bateu = true; bateu('spray') }
+  }
+  nuvens = nuvens.filter(n => !n.bateu && n.x > -60 && n.y > -60 && n.y < H + 60);
 }
 function bateRet(x, y, w, h) {
   const cx = Math.max(x, Math.min(mosca.x, x + w)), cy = Math.max(y, Math.min(mosca.y, y + h));
@@ -1171,6 +1259,11 @@ function desenhaRabisco(c) {
 
 function desenhaPrato(c) {
   if (c.tipo === 'rabisco') return desenhaRabisco(c);
+  if (c.tipo === 'ima' || c.tipo === 'bolha') return desenhaPoder(c);
+  if (c.puxado) {   // faisquinha do ímã ligando a comida à mosca
+    ctx.strokeStyle = '#ff5a4a88'; ctx.lineWidth = 2; ctx.setLineDash([5, 6]);
+    ctx.beginPath(); ctx.moveTo(c.x, c.y); ctx.lineTo(mosca.x, mosca.y); ctx.stroke(); ctx.setLineDash([]);
+  }
   const y = c.y + Math.sin(t * 3 + c.fase) * 6;
   ctx.save(); ctx.translate(c.x, y); ctx.scale(1.25, 1.25);
   // brilho
@@ -1213,6 +1306,82 @@ function desenhaPrato(c) {
     ctx.fillStyle = '#e74c3c'; for (const [a, b] of [[-5, -3], [8, 2]]) { ctx.beginPath(); ctx.arc(a, b, 3.5, 0, 7); ctx.fill() }
     ctx.fillStyle = '#f1c40f'; ctx.beginPath(); ctx.arc(2, -6, 2.5, 0, 7); ctx.fill();
   }
+  ctx.restore();
+}
+
+// ----- desenhos dos itens especiais e do spray -----
+function desenhaIma(x, y, s) {
+  ctx.save(); ctx.translate(x, y); ctx.scale(s, s); ctx.rotate(-.5);
+  ctx.lineCap = 'butt'; ctx.lineWidth = 12;
+  ctx.strokeStyle = '#2b1a12'; ctx.lineWidth = 16; ctx.beginPath(); ctx.arc(0, -2, 14, Math.PI, 0); ctx.lineTo(14, 14); ctx.moveTo(-14, -2); ctx.lineTo(-14, 14); ctx.stroke();
+  ctx.strokeStyle = '#e8352a'; ctx.lineWidth = 10; ctx.beginPath(); ctx.arc(0, -2, 14, Math.PI, 0); ctx.lineTo(14, 8); ctx.moveTo(-14, -2); ctx.lineTo(-14, 8); ctx.stroke();
+  ctx.fillStyle = '#dfe6ec'; ctx.fillRect(-19, 6, 10, 8); ctx.fillRect(9, 6, 10, 8);
+  ctx.fillStyle = '#ffffff88'; ctx.fillRect(-12, -14, 4, 6);
+  ctx.restore();
+}
+function desenhaBolha(x, y, r, tt) {
+  ctx.save(); ctx.translate(x, y); ctx.scale(1 + Math.sin(tt * 5) * .04, 1 - Math.sin(tt * 5) * .04);
+  const g = ctx.createRadialGradient(-r * .3, -r * .3, r * .1, 0, 0, r);
+  g.addColorStop(0, '#ffffff30'); g.addColorStop(.75, '#9fe8ff22'); g.addColorStop(1, '#bfa8ff66');
+  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, r, 0, 7); ctx.fill();
+  ctx.strokeStyle = '#dff8ffcc'; ctx.lineWidth = 2.5; ctx.stroke();
+  ctx.strokeStyle = '#ffffffdd'; ctx.lineWidth = 3; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.arc(0, 0, r * .72, Math.PI * 1.1, Math.PI * 1.45); ctx.stroke();
+  ctx.restore();
+}
+function desenhaPoder(c) {
+  const y = c.y + Math.sin(t * 3 + c.fase) * 6;
+  const br = 34 + Math.sin(t * 6 + c.fase) * 4;
+  const gl = ctx.createRadialGradient(c.x, y, 8, c.x, y, br);
+  gl.addColorStop(0, c.tipo === 'ima' ? '#ff5a4a88' : '#9fe8ff99'); gl.addColorStop(1, '#ffffff00');
+  ctx.fillStyle = gl; ctx.beginPath(); ctx.arc(c.x, y, br, 0, 7); ctx.fill();
+  if (c.tipo === 'ima') desenhaIma(c.x, y, 1.1);
+  else { desenhaBolha(c.x, y, 22, t + c.fase); ctx.fillStyle = '#ffffffcc'; ctx.beginPath(); ctx.arc(c.x, y, 4, 0, 7); ctx.fill() }
+}
+// no canto de cima: quais poderes estão ligados (o ímã com um anel mostrando o tempo que falta)
+function desenhaPoderesAtivos() {
+  let x = 34;
+  const fundo = () => { ctx.fillStyle = '#170e2ccc'; ctx.beginPath(); ctx.arc(x, 36, 22, 0, 7); ctx.fill() };
+  if (imaT > 0) {
+    fundo(); desenhaIma(x, 37, .62);
+    ctx.strokeStyle = '#ff5a4a'; ctx.lineWidth = 4; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.arc(x, 36, 22, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * imaT / IMA_TEMPO); ctx.stroke();
+    x += 52;
+  }
+  if (bolha) { fundo(); desenhaBolha(x, 36, 15, t) }
+}
+function desenhaNuvem(n) {
+  ctx.save(); ctx.translate(n.x, n.y);
+  const k = n.r / 26;
+  for (const [ox, oy, rr2, cor] of [[0, 0, 1, '#5aa832'], [-.6, -.35, .7, '#7cc94a'], [.5, -.4, .65, '#7cc94a'], [.1, .45, .6, '#8fd65a'], [0, 0, .55, '#b6f06a']]) {
+    ctx.fillStyle = cor; ctx.globalAlpha = .9; ctx.beginPath(); ctx.arc(ox * n.r, oy * n.r, rr2 * n.r, 0, 7); ctx.fill();
+  }
+  // olhinhos de "perigo" para a nuvem parecer veneno
+  ctx.globalAlpha = 1; ctx.strokeStyle = '#1f3a10'; ctx.lineWidth = 2.5 * k + .5;
+  for (const sx of [-.3, .3]) { ctx.beginPath(); ctx.moveTo(sx * n.r - 4 * k, -4 * k); ctx.lineTo(sx * n.r + 4 * k, 4 * k); ctx.moveTo(sx * n.r + 4 * k, -4 * k); ctx.lineTo(sx * n.r - 4 * k, 4 * k); ctx.stroke() }
+  ctx.restore();
+}
+function desenhaSpray(s) {
+  // linha de mira piscando antes do tiro
+  if (s.estado === 'mira' && s.espera < .45 && Math.floor(t * 16) % 2) {
+    ctx.strokeStyle = '#ff3b30aa'; ctx.lineWidth = 2; ctx.setLineDash([8, 8]);
+    ctx.beginPath(); ctx.moveTo(s.x - 30, s.y - 40); ctx.lineTo(mosca.x, mosca.y); ctx.stroke(); ctx.setLineDash([]);
+  }
+  ctx.save(); ctx.translate(s.x, s.y);
+  if (s.estado === 'mira' && s.espera < .45) ctx.translate((Math.random() - .5) * 3, 0);   // treme antes de atirar
+  ctx.fillStyle = '#00000030'; ctx.beginPath(); ctx.ellipse(4, 46, 22, 6, 0, 0, 7); ctx.fill();
+  // lata
+  ctx.fillStyle = '#2b1a12'; rr(ctx, -21, -32, 42, 78, 10); ctx.fill();
+  ctx.fillStyle = '#3fae49'; rr(ctx, -18, -29, 36, 72, 8); ctx.fill();
+  ctx.fillStyle = '#ffd23f'; ctx.fillRect(-18, -6, 36, 26);
+  ctx.fillStyle = '#ffffff40'; ctx.fillRect(-13, -26, 5, 64);
+  // símbolo: mosca riscada
+  ctx.fillStyle = '#2b1a12'; ctx.beginPath(); ctx.ellipse(0, 7, 6, 4, 0, 0, 7); ctx.fill();
+  ctx.strokeStyle = '#e8352a'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(0, 7, 10, 0, 7); ctx.moveTo(-7, 0); ctx.lineTo(7, 14); ctx.stroke();
+  // tampa e bico apontando para a esquerda
+  ctx.fillStyle = '#2b1a12'; rr(ctx, -12, -44, 24, 14, 4); ctx.fill();
+  ctx.fillStyle = '#e8352a'; rr(ctx, -10, -42, 20, 10, 3); ctx.fill();
+  ctx.fillStyle = '#2b1a12'; ctx.fillRect(-30, -43, 22, 6);
   ctx.restore();
 }
 
@@ -1292,13 +1461,26 @@ function desenha() {
   desenhaChao(comodoAntes);
   if (mistura > 0) { ctx.globalAlpha = mistura; desenhaChao(comodo); ctx.globalAlpha = 1 }
   desenhaRastro();
+  for (const n of nuvens) desenhaNuvem(n);
+  if (spray) desenhaSpray(spray);
+  // piscando logo depois que a bolha estoura
+  if (invul > 0 && modo === 'jogando' && Math.floor(t * 18) % 2) ctx.globalAlpha = .35;
   desenhaMosca();
+  ctx.globalAlpha = 1;
+  if (bolha && modo !== 'inicio') desenhaBolha(mosca.x, mosca.y, 34, t);
+  if (imaT > 0 && modo === 'jogando') {   // aura vermelha do ímã em volta da mosca
+    ctx.strokeStyle = '#ff5a4a'; ctx.globalAlpha = .35 + Math.sin(t * 10) * .15; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(mosca.x, mosca.y, 40 + Math.sin(t * 8) * 4, 0, 7); ctx.stroke(); ctx.globalAlpha = 1;
+  }
   for (const f of efeitos) {
     const k = f.t / f.dur;
     if (f.txt) {
       ctx.globalAlpha = 1 - k; ctx.fillStyle = f.grande ? '#ffd23f' : '#fff'; ctx.strokeStyle = '#2b1a12'; ctx.lineWidth = f.grande ? 7 : 5;
       ctx.font = `800 ${f.grande ? 40 : 26}px Manrope, sans-serif`; ctx.textAlign = 'center';
       ctx.strokeText(f.txt, f.x, f.y - 20 - k * 40); ctx.fillText(f.txt, f.x, f.y - 20 - k * 40);
+    } else if (f.anel) {   // anel do estouro da bolha
+      ctx.globalAlpha = 1 - k; ctx.strokeStyle = '#dff8ff'; ctx.lineWidth = 6 * (1 - k) + 1;
+      ctx.beginPath(); ctx.arc(f.x, f.y, 34 + k * 60, 0, 7); ctx.stroke();
     } else {
       ctx.globalAlpha = 1 - k; ctx.fillStyle = f.cor || '#ffd23f';
       ctx.beginPath(); ctx.arc(f.x + f.vx * f.t, f.y + f.vy * f.t, 4 * (1 - k) + 1, 0, 7); ctx.fill();
@@ -1308,6 +1490,7 @@ function desenha() {
   // placar grande durante o jogo
   if (modo === 'jogando') {
     textoContorno(pontos(), W / 2, 80, 54);
+    desenhaPoderesAtivos();
   }
 }
 
