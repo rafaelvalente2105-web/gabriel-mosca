@@ -25,6 +25,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;cursor:pointer}
 button{font:800 18px Manrope,sans-serif;min-height:48px;padding:10px 32px;border:0;border-radius:999px;background:var(--acc);color:#2b1a12;cursor:pointer;box-shadow:0 4px 0 #b88a00}
 button:active{transform:translateY(2px);box-shadow:0 2px 0 #b88a00}
 button:focus-visible{outline:3px solid #fff;outline-offset:3px}
+button:disabled{opacity:.6;cursor:wait}
 .keys{font-size:13px!important;opacity:.8}
 .som{position:absolute;top:12px;right:12px;z-index:2;width:48px;height:48px;min-height:0;padding:0;border-radius:50%;background:#170e2ccc;color:#fff;box-shadow:none;display:grid;place-items:center}
 .som:active{transform:scale(.94);box-shadow:none}
@@ -210,6 +211,15 @@ const NICK_OK = /^[A-Za-z0-9À-ÿ _.-]{2,16}$/;
 // aparelho e a caixa de digitar some. Assim ninguém troca de nome a cada partida para
 // encher o ranking de apelidos novos.
 const NICK_FIXO = 'flappy-mosca-nick-fixo';
+// Código secreto deste aparelho: criado uma vez e guardado no navegador. O banco anota esse
+// código como "dono" do apelido, e só quem tem o mesmo código consegue jogar com aquele apelido.
+// Ninguém de fora consegue ler esse código no banco (ranking.sql libera só as outras colunas).
+let dono = '';
+try { dono = localStorage.getItem('flappy-mosca-dono') || '' } catch (e) {}
+if (!/^[0-9a-f-]{36}$/.test(dono)) {
+  dono = crypto.randomUUID ? crypto.randomUUID() : '10000000-1000-4000-8000-100000000000'.replace(/[018]/g, c => (c ^ crypto.getRandomValues(new Uint8Array(1))[0] & 15 >> c / 4).toString(16));
+  try { localStorage.setItem('flappy-mosca-dono', dono) } catch (e) {}
+}
 let nickFixo = '';
 try { nickFixo = localStorage.getItem(NICK_FIXO) || '' } catch (e) {}
 const nickDigitado = () => $('nick').value.trim().replace(/\s+/g, ' ');
@@ -224,6 +234,33 @@ function fixaNick() {
   nickFixo = n;
   try { localStorage.setItem(NICK_FIXO, n) } catch (e) {}
   mostraNick();
+}
+// Pergunta ao banco se o apelido digitado está livre para este aparelho.
+// Responde true (livre), false (é de outro aparelho) ou null (não deu para perguntar).
+async function nickLivre(n) {
+  if (!rankingLigado()) return true;
+  try {
+    const r = await fetch(`${RANKING.url}/rest/v1/rpc/nick_livre`, { method: 'POST', headers: cabecalhos(), body: JSON.stringify({ p_nick: n, p_dono: dono }) });
+    if (!r.ok) return null;
+    return (await r.json()) === true;
+  } catch (e) { return null }
+}
+// Botão Jogar da tela inicial: antes de fixar o apelido, confere se ele não é de outra pessoa.
+let conferindo = false;
+async function iniciar() {
+  const n = nickDigitado();
+  if (nickFixo || !NICK_OK.test(n)) { comeca(); return }
+  if (conferindo) return;
+  conferindo = true; $('bStart').disabled = true; $('nickDica').textContent = 'Conferindo o apelido…';
+  const livre = await nickLivre(n);
+  conferindo = false; $('bStart').disabled = false;
+  if (livre === false) {
+    $('nickDica').textContent = `"${n}" já está em uso. Escolha outro apelido.`;
+    $('nick').focus(); $('nick').select();
+    return;
+  }
+  if (livre === null) $('nickDica').textContent = 'Não deu para conferir o apelido agora; ele será conferido ao salvar.';
+  comeca();
 }
 try { $('nick').value = localStorage.getItem('gabriel-mosca-nick') || '' } catch (e) {}
 $('nick').addEventListener('input', () => {
@@ -295,8 +332,18 @@ async function enviaPontos(p) {
   $('oRank').textContent = 'Salvando no ranking…';
   try {
     const r = await fetch(`${RANKING.url}/rest/v1/rpc/registra_pontos`, { method: 'POST', headers: cabecalhos(),
-      body: JSON.stringify({ p_nick: n, p_pontos: p, p_metros: metros(), p_pratos: nPratos }) });
-    if (!r.ok) throw new Error(r.status);
+      body: JSON.stringify({ p_nick: n, p_pontos: p, p_metros: metros(), p_pratos: nPratos, p_dono: dono }) });
+    if (!r.ok) {
+      const erro = await r.json().catch(() => ({}));
+      if (/apelido em uso/.test(erro.message)) {
+        // o apelido é de outro aparelho: solta o apelido daqui para a pessoa escolher outro
+        nickFixo = ''; try { localStorage.removeItem(NICK_FIXO) } catch (e) {}
+        $('nick').value = ''; mostraNick();
+        $('oRank').textContent = `"${n}" já é de outra pessoa, então esses pontos não entraram. Recarregue a página e escolha outro apelido.`;
+        mostraTop5(); return;
+      }
+      throw new Error(r.status);
+    }
     $('oRank').textContent = '';
     await mostraTop5();
     carregaRanking();
@@ -600,7 +647,7 @@ function bip(f1, f2, dur, tipo = 'square', vol = .05) {
 
 // ---------- controles ----------
 function bate() {
-  if (modo === 'inicio') comeca();
+  if (modo === 'inicio') { iniciar(); return }
   if (modo !== 'jogando') return;
   mosca.vy = -430;
   bip(500, 260, .09, 'triangle', .04);
@@ -629,7 +676,7 @@ function morre() {
   setTimeout(() => { $('ovOver').hidden = false; $('bAgain').focus({ preventScroll: true }) }, 550);
 }
 cv.addEventListener('pointerdown', e => { e.preventDefault(); bate() });
-$('bStart').addEventListener('click', comeca);
+$('bStart').addEventListener('click', iniciar);
 $('bAgain').addEventListener('click', comeca);
 addEventListener('keydown', e => {
   if (e.code !== 'Space' && e.code !== 'ArrowUp' && e.code !== 'KeyW') return;
