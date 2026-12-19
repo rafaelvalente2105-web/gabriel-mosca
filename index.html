@@ -44,6 +44,10 @@ button:focus-visible{outline:3px solid #fff;outline-offset:3px}
 label.nick{font-size:14px;font-weight:700;margin-top:6px}
 #nick{font:700 16px Manrope,sans-serif;width:min(100%,260px);min-height:46px;padding:10px 16px;border:3px solid #0c0818;border-radius:14px;background:#fff;color:#2b1a12;text-align:center}
 #nick:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.nickBox{display:flex;flex-direction:column;align-items:center;gap:8px;width:100%}
+.nickBox[hidden],.nickFixo[hidden]{display:none}
+.nickFixo{margin-top:6px!important;padding:8px 18px;border-radius:999px;background:#ffffff18;font-weight:700}
+.nickFixo b{color:var(--acc)}
 .dica{font-size:13px!important;opacity:.8}
 
 /* ----- tela de quando a mosca morre ----- */
@@ -113,9 +117,12 @@ main{container-type:size}
       </span>
     </h1>
     <p class="sub">Voe pela casa, desvie dos móveis e coma tudo que der.</p>
-    <label class="nick" for="nick">Seu apelido no ranking</label>
-    <input id="nick" maxlength="16" autocomplete="nickname" spellcheck="false" placeholder="ex.: Gabriel">
-    <p class="dica" id="nickDica">De 2 a 16 letras ou números.</p>
+    <div class="nickBox" id="nickBox">
+      <label class="nick" for="nick">Seu apelido no ranking</label>
+      <input id="nick" maxlength="16" autocomplete="nickname" spellcheck="false" placeholder="ex.: Gabriel">
+      <p class="dica" id="nickDica">Escolha bem: depois da primeira partida ele não muda mais.</p>
+    </div>
+    <p class="nickFixo" id="nickFixo" hidden>Jogando como <b id="nickNome"></b></p>
     <button id="bStart">Jogar</button>
     <p class="keys">Toque, clique ou aperte <b>espaço</b> para bater as asas.<br>Prato vale 10 pontos. O desenho raro vale 67.</p>
   </div>
@@ -199,13 +206,32 @@ const RANKING = {
 };
 const rankingLigado = () => !!(RANKING.url && RANKING.chave);
 const NICK_OK = /^[A-Za-z0-9À-ÿ _.-]{2,16}$/;
-const nickAtual = () => $('nick').value.trim().replace(/\s+/g, ' ');
+// Apelido fixo: depois da primeira partida com um apelido válido, ele fica gravado neste
+// aparelho e a caixa de digitar some. Assim ninguém troca de nome a cada partida para
+// encher o ranking de apelidos novos.
+const NICK_FIXO = 'flappy-mosca-nick-fixo';
+let nickFixo = '';
+try { nickFixo = localStorage.getItem(NICK_FIXO) || '' } catch (e) {}
+const nickDigitado = () => $('nick').value.trim().replace(/\s+/g, ' ');
+const nickAtual = () => nickFixo || nickDigitado();
+function mostraNick() {
+  $('nickBox').hidden = !!nickFixo; $('nickFixo').hidden = !nickFixo;
+  $('nickNome').textContent = nickFixo;   // textContent: o apelido entra como texto, nunca como HTML
+}
+function fixaNick() {
+  const n = nickDigitado();
+  if (nickFixo || !NICK_OK.test(n)) return;
+  nickFixo = n;
+  try { localStorage.setItem(NICK_FIXO, n) } catch (e) {}
+  mostraNick();
+}
 try { $('nick').value = localStorage.getItem('gabriel-mosca-nick') || '' } catch (e) {}
 $('nick').addEventListener('input', () => {
-  try { localStorage.setItem('gabriel-mosca-nick', nickAtual()) } catch (e) {}
-  const n = nickAtual();
-  $('nickDica').textContent = !n ? 'De 2 a 16 letras ou números.' : NICK_OK.test(n) ? 'Boa! Seus pontos vão para o ranking.' : 'Use de 2 a 16 letras, números, espaço, ponto ou traço.';
+  try { localStorage.setItem('gabriel-mosca-nick', nickDigitado()) } catch (e) {}
+  const n = nickDigitado();
+  $('nickDica').textContent = !n ? 'Escolha bem: depois da primeira partida ele não muda mais.' : NICK_OK.test(n) ? 'Boa! Depois da primeira partida esse apelido fica fixo.' : 'Use de 2 a 16 letras, números, espaço, ponto ou traço.';
 });
+mostraNick();
 const cabecalhos = () => ({ apikey: RANKING.chave, Authorization: 'Bearer ' + RANKING.chave, 'Content-Type': 'application/json' });
 
 const BASE = () => `${RANKING.url}/rest/v1/ranking`;
@@ -265,7 +291,7 @@ async function enviaPontos(p) {
   const n = nickAtual();
   $('oLista').replaceChildren();
   if (!rankingLigado()) { $('oRank').textContent = 'O ranking online ainda não foi ligado.'; return }
-  if (!NICK_OK.test(n)) { $('oRank').textContent = 'Coloque um apelido na tela inicial para entrar no ranking.'; mostraTop5(); return }
+  if (!NICK_OK.test(n)) { $('oRank').textContent = 'Sem apelido, sua partida não entra no ranking. Recarregue a página para escolher um.'; mostraTop5(); return }
   $('oRank').textContent = 'Salvando no ranking…';
   try {
     const r = await fetch(`${RANKING.url}/rest/v1/rpc/registra_pontos`, { method: 'POST', headers: cabecalhos(),
@@ -580,6 +606,7 @@ function bate() {
   bip(500, 260, .09, 'triangle', .04);
 }
 function comeca() {
+  fixaNick();   // na primeira partida com apelido válido, o apelido fica fixo
   zera(); modo = 'jogando'; tocaMusica();
   $('ovStart').hidden = true; $('ovOver').hidden = true;
 }
