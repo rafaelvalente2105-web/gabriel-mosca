@@ -60,7 +60,7 @@ label.nick{font-size:14px;font-weight:700;margin-top:6px}
 .placar .total b{font:400 38px/1.05 var(--logo);color:#2b1a12}
 .placar .total span{opacity:.85;font-weight:700}
 .novo{color:var(--verde);font-weight:800}
-.zoeira{font:400 clamp(20px,5.6vw,26px)/1.15 var(--logo)!important;color:#fff;max-width:24ch!important;letter-spacing:.01em;text-shadow:0 3px 0 #0c0818}
+.zoeira{font:400 clamp(40px,11vw,60px)/1.02 var(--logo)!important;color:var(--acc);max-width:12ch!important;margin:0 0 8px!important;-webkit-text-stroke:7px #0c0818;paint-order:stroke fill;text-shadow:0 6px 0 #0c0818}
 .top{width:min(100%,340px);text-align:start}
 .top h3{margin:4px 0 6px;font:400 22px/1 var(--logo);letter-spacing:.02em}
 
@@ -83,8 +83,8 @@ label.nick{font-size:14px;font-weight:700;margin-top:6px}
 main{container-type:size}
 @container (max-height:620px){
   #ovOver{gap:6px;padding:12px 14px}
-  #ovOver h2{font-size:38px;-webkit-text-stroke:5px #0c0818;text-shadow:0 4px 0 #0c0818}
-  #ovOver .keys,#oComodo{display:none}
+  #ovOver .zoeira{font-size:40px;-webkit-text-stroke:6px #0c0818;text-shadow:0 4px 0 #0c0818}
+  #ovOver .keys{display:none}
   .placar{gap:6px}.placar div{padding:3px 4px}.placar b{font-size:17px}.placar .total b{font-size:30px}
   .top h3{margin:0 0 4px;font-size:19px}
   #oLista{gap:3px}#oLista li{padding:3px 10px;font-size:14px}
@@ -132,16 +132,7 @@ main{container-type:size}
     <button id="bStart">Jogar</button>
   </div>
   <div class="ov" id="ovOver" hidden>
-    <h2>Splat!</h2>
     <p class="zoeira" id="oZoeira"></p>
-    <p id="oComodo"></p>
-    <div class="placar">
-      <div class="total"><b id="oPontos">0</b><span>pontos</span></div>
-      <div><b id="oMetros">0 m</b><span>distância</span></div>
-      <div><b id="oPratos">0</b><span id="oPratosTxt">pratos</span></div>
-      <div><b id="oRecorde">0</b><span>recorde</span></div>
-    </div>
-    <p class="novo" id="oNovo" hidden>Novo recorde!</p>
     <div class="top">
       <h3>Top 5</h3>
       <p class="dica" id="oRank"></p>
@@ -709,16 +700,7 @@ function morre(causa) {
   bip(300, 60, .4, 'sawtooth', .06);
   const p = pontos(), novo = p > recorde;
   if (novo) { recorde = p; salvaRecorde() }
-  // as informações da partida aparecem só agora, na tela de quando a mosca morre
-  $('oPontos').textContent = p;
-  $('oMetros').textContent = metros() + ' m';
-  $('oPratos').textContent = nPratos + (nRabiscos ? ` + ${nRabiscos}` : '');
-  $('oPratosTxt').textContent = nRabiscos ? 'pratos + desenhos' : nPratos === 1 ? 'prato' : 'pratos';
-  $('oRecorde').textContent = recorde;
-  $('oNovo').hidden = !(novo && p > 0);
   $('oZoeira').textContent = sorteiaZoeira(novo && p > 0 ? ZOEIRA.recorde : causa === 'spray' ? ZOEIRA.spray : ZOEIRA.bateu);
-  const voltas = Math.floor(metros() / (METROS_POR_COMODO * COMODOS.length));
-  $('oComodo').textContent = `${causa === 'spray' ? 'O spray te pegou' : 'Caiu'} ${['na cozinha', 'na sala', 'no quarto', 'no banheiro'][comodo]}` + (voltas ? ` (volta ${voltas + 1})` : '');
   enviaPontos(p);
   setTimeout(() => { $('ovOver').hidden = false; $('bAgain').focus({ preventScroll: true }) }, 550);
 }
