@@ -60,6 +60,7 @@ label.nick{font-size:14px;font-weight:700;margin-top:6px}
 .placar .total b{font:400 38px/1.05 var(--logo);color:#2b1a12}
 .placar .total span{opacity:.85;font-weight:700}
 .novo{color:var(--verde);font-weight:800}
+.zoeira{font:400 clamp(20px,5.6vw,26px)/1.15 var(--logo)!important;color:#fff;max-width:24ch!important;letter-spacing:.01em;text-shadow:0 3px 0 #0c0818}
 .top{width:min(100%,340px);text-align:start}
 .top h3{margin:4px 0 6px;font:400 22px/1 var(--logo);letter-spacing:.02em}
 
@@ -132,6 +133,7 @@ main{container-type:size}
   </div>
   <div class="ov" id="ovOver" hidden>
     <h2>Splat!</h2>
+    <p class="zoeira" id="oZoeira"></p>
     <p id="oComodo"></p>
     <div class="placar">
       <div class="total"><b id="oPontos">0</b><span>pontos</span></div>
@@ -526,7 +528,23 @@ const SPRAY_TIROS = 3;          // cada spray atira 3 nuvens de veneno
 const VIDAS_MAX = 3;
 const CHANCE_VIDA = .07;        // 7% dos móveis trazem uma vidinha voando (só se faltar vida)
 const METROS_POR_COMODO = 200;  // a cada 200 m a mosca entra no próximo cômodo
-const VEL_INICIAL = 170, VEL_MAXIMA = 380; // pixels por segundo
+const VEL_INICIAL = 200, VEL_MAXIMA = 400; // pixels por segundo
+const VEL_GANHO = .25;          // +0,25 px/s a cada metro: chega na velocidade máxima por volta de 800 m
+
+// ----- zoeira da tela de morte (sorteada, sem repetir a anterior) -----
+const ZOEIRA = {
+  bateu: ['Mizera ruim do carai', 'Horrível, visse?', 'Cabeça de lata ruim da desgraça', 'Oxe, tu é leso, é?', 'Vixe, que mosca abestada',
+    'Ruim que só a peste', 'Mais perdido que cego em tiroteio', 'Tabacudo, bateu de novo', 'Ô cabra frouxo da desgraça', 'Tu é fuleiro demais, mizera',
+    'Lascou-se, boca-aberta', 'Voa igual uma jaca caindo do pé', 'Que mosca lesada, carai', 'Avexado demais, abestado', 'Tá mangando de mim, é?',
+    'Ruim, mas ruim mesmo, visse', 'Cabra da peste ruim de asa', 'Oxe, e isso é voo, mizera?', 'Bateu igual um jumento', 'Tu não presta nem pra mosca de feira'],
+  spray: ['Tomou veneno na fuça, abestado', 'Viu a mira e foi mesmo assim, leso', 'Morreu de inseticida, bem feito, mizera', 'Spray 1 × 0 mosca tabacuda', 'Cheirou o veneno igual um besta'],
+  recorde: ['Bateu o recorde, mas continua ruim, visse', 'Recorde novo, não se ache não, mizera', 'Saiu de horrível pra só ruim, carai'],
+};
+let ultimaZoeira = '';
+function sorteiaZoeira(lista) {
+  const ops = lista.filter(f => f !== ultimaZoeira);
+  return ultimaZoeira = ops[Math.random() * ops.length | 0];
+}
 const COMIDAS = ['macarrao', 'pizza', 'bolo', 'burger', 'salada'];
 
 function zera() {
@@ -698,6 +716,7 @@ function morre(causa) {
   $('oPratosTxt').textContent = nRabiscos ? 'pratos + desenhos' : nPratos === 1 ? 'prato' : 'pratos';
   $('oRecorde').textContent = recorde;
   $('oNovo').hidden = !(novo && p > 0);
+  $('oZoeira').textContent = sorteiaZoeira(novo && p > 0 ? ZOEIRA.recorde : causa === 'spray' ? ZOEIRA.spray : ZOEIRA.bateu);
   const voltas = Math.floor(metros() / (METROS_POR_COMODO * COMODOS.length));
   $('oComodo').textContent = `${causa === 'spray' ? 'O spray te pegou' : 'Caiu'} ${['na cozinha', 'na sala', 'no quarto', 'no banheiro'][comodo]}` + (voltas ? ` (volta ${voltas + 1})` : '');
   enviaPontos(p);
@@ -727,8 +746,8 @@ function atualiza(dt) {
     efeitos.forEach(f => f.t += dt); efeitos = efeitos.filter(f => f.t < f.dur);
     return;
   }
-  // quanto mais longe, mais rápido: +0,12 px/s a cada metro, até a velocidade máxima (~1750 m, volta 3)
-  vel = Math.min(VEL_MAXIMA, VEL_INICIAL + metros() * .12);
+  // quanto mais longe, mais rápido: +0,25 px/s a cada metro, até a velocidade máxima (~800 m)
+  vel = Math.min(VEL_MAXIMA, VEL_INICIAL + metros() * VEL_GANHO);
   mosca.vy = Math.min(mosca.vy + 1500 * dt, 620);
   mosca.y += mosca.vy * dt;
   if (mosca.y < mosca.r) { mosca.y = mosca.r; mosca.vy = 0 }
